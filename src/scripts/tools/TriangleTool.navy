@@ -133,13 +133,13 @@ newTriangle() {
         p3: [t, $],
         uuid: uuid,
         isDrawing: true,
-        settings: {
+        settings: Object.assign({
             color: '#33ff33',
             lineWidth: 1.5,
             fill: true,
             fillColor: '#33ff33',
             fillOpacity: 20
-        }
+        }, $core.hub.getToolDefaults('triangle') || {})
     }
 
     $core.dataExt.triangles.push(triangleData)

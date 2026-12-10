@@ -131,6 +131,7 @@ newLine() {
         p1: [t, $],
         p2: [t, $],
         uuid: uuid,
+        settings: Object.assign({}, $core.hub.getToolDefaults(type) || {}),
         isDrawing: is2Click
     }
 

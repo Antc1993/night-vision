@@ -125,14 +125,14 @@ newArc() {
         p3: [t, $],
         uuid: uuid,
         isDrawing: true,
-        settings: {
+        settings: Object.assign({
             color: '#26a69a',
             lineWidth: 2,
             lineStyle: 'solid',
             showBackground: true,
             backgroundOpacity: 15,
             backColor: '#26a69a'
-        }
+        }, $core.hub.getToolDefaults('arc') || {})
     }
 
     $core.dataExt.arcs.push(a)

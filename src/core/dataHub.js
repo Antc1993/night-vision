@@ -11,6 +11,8 @@ import DataView$ from './dataView.js'
 const DEFAULT_TOOLS = [
     { name: 'RectTool', type: 'RectTool' },
     { name: 'TriangleTool', type: 'TriangleTool' },
+    { name: 'ParallelChannelTool', type: 'ParallelChannelTool' },
+    { name: 'PitchforkTool', type: 'PitchforkTool' },
     { name: 'CircleTool', type: 'CircleTool' },
     { name: 'EllipseTool', type: 'EllipseTool' },
     { name: 'ArcTool', type: 'ArcTool' },
@@ -49,6 +51,9 @@ class DataHub {
         this.drawingTool = null
         this.drawingInProgress = false
 
+        // Last used style settings per tool type
+        this.toolDefaults = {}
+
         events.on('hub:set-drawing-tool', toolType => {
             this.drawingTool = toolType || null
         })
@@ -78,6 +83,18 @@ class DataHub {
 
     isDrawingMode() {
         return !!(this.drawingTool || this.drawingInProgress)
+    }
+
+    // Style defaults shared by all new drawings of a given tool type
+    getToolDefaults(type) {
+        if (!type) return null
+        const d = this.toolDefaults[type]
+        return d ? Object.assign({}, d) : null
+    }
+
+    setToolDefaults(type, settings) {
+        if (!type || !settings) return
+        this.toolDefaults[type] = Object.assign({}, this.toolDefaults[type] || {}, settings)
     }
 
     isToolType(type) {

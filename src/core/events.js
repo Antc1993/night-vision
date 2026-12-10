@@ -13,6 +13,18 @@ class Events {
     emit(type, obj) {
 
         let components = this.handlers[type]
+
+        // Namespaced emit ('hub:set-drawing-tool', 'chart:update-layout'...)
+        // targets only the named component
+        if (!components && type.includes(':')) {
+            const idx = type.indexOf(':')
+            const comp = type.slice(0, idx)
+            const t = type.slice(idx + 1)
+            const bucket = this.handlers[t]
+            if (bucket && bucket[comp]) bucket[comp](obj)
+            return
+        }
+
         if (!components) return
 
         for (var name in components) {

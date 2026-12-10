@@ -359,3 +359,63 @@ Esta regla previene el error crítico recurrente donde **al hacer zoom o cambiar
    - Asegura la auto-inyección en todos los paneles.
 5. **Integrar en `DrawingToolbar.svelte` y `FloatingToolbar.svelte`**:
    - Botón en toolbar y componente de estilo en modal.
+
+---
+
+## 5. Lecciones de Canales y Depuración (Reglas 13-17)
+
+### ⚠️ Regla 13: Eventos con namespace (`hub:`, `chart:`)
+`Events.on('hub:set-drawing-tool', fn)` registra `handlers['set-drawing-tool']['hub']`, mientras que `emit('hub:set-drawing-tool')` busca la clave literal. Desde `src/core/events.js`, `emit()` enruta los nombres que contienen `:` al componente nombrado, de modo que toolbars y overlays `.navy` pueden emitir `hub:set-drawing-tool` / `hub:set-drawing-in-progress` directamente. Los eventos sin `:` siguen siendo broadcast a todos los componentes.
+
+- Consecuencia: el bloqueo global de dibujos (`hub.isDrawingMode()`) funciona de verdad (Regla 9).
+- Si un evento con namespace no llega, revisar `emit` vs `emitSpec`.
+
+### ⚠️ Regla 14: Un clic puede propagarse dos veces (remontaje de Grid)
+Al remontar `Grid`/`Canvas` (cambio de timeframe, layout, paneles), `remake-grid` puede adjuntar un segundo `Pointer` y el mismo `mousedown` llega dos veces a los overlays. Las herramientas de N clics avanzan dos pasos con un solo clic (el triángulo termina en 2 clics).
+
+- Mitigación local: guardar `_lastStepAt = Date.now()` al avanzar de paso y descartar un segundo `mousedown` dentro de ~60 ms.
+- Para el primer clic, sellar `_lastStepAt` también al crear el objeto (`newTool()` / constructor con `isNew`).
+- Mitigación de fondo (pendiente): en `Grid.make()` destruir el input anterior antes de crear uno nuevo.
+
+### ⚠️ Regla 15: El cursor del chart se congela durante los arrastres
+`$core.cursor` se actualiza por `requestAnimationFrame` y su X queda bloqueada por `cursor.locked` / `scroll-lock`. `Pin.update()` prioriza `cursor.x`, por lo que los pines pueden quedarse quietos o saltar durante un drag.
+
+- Para geometría de arrastre exacta, usar SIEMPRE las coordenadas del evento (`event.layerX` / `event.layerY`, ya corregidas por `Utils.adjustMouse`) o `$core.mouse.x/y`.
+- Si la pestaña está en segundo plano, rAF se congela y el cursor no avanza: probar con la pestaña enfocada.
+- Patrón recomendado en primitivos: `pointFromEvent(event)` con fallback a `cursor` / `mouse`.
+
+### ⚠️ Regla 16: `value2y` redondea a píxeles (no hacer round-trips en `mousemove`)
+`layout.value2y(v)` usa `Math.floor(...) + HPX`; `layout.y2value(y)` es su inversa sin redondeo. Hacer `y2value(value2y(precio))` en cada evento acumula deriva (el nivel se desplaza solo).
+
+- Al reubicar un pin en X conservando su nivel (p. ej. recentrar un handle), actualizar solo `t` con `layout.x2time(x)` y **no tocar `y$`**.
+- No hacer round-trip de precio dentro de bucles de `mousemove`; conservar el valor original.
+
+### ⚠️ Regla 17: Canales (paralelo, techo/suelo plano, disjunto)
+Modelo de 3 anclas `[t, price]`: P1/P2 definen la base; P3 define el borde opuesto.
+
+- **Canal paralelo**: la segunda línea pasa por P3 con la pendiente de la base.
+  - Al crear, P3 = `(midX(P1,P2), clickY)`: handle centrado y nivel de precio igual al clic.
+  - Al arrastrar P3: X fija en el punto medio; la Y sigue la línea traducida perpendicularmente por `h = (mouse − M)·n`:
+    `y3 = My + h·(ny − nx·slope)`. El handle no se desplaza en X y el ancho responde al gesto perpendicular.
+  - Al mover P1/P2: memorizar el ancho perpendicular `h = (y3 − My)·dx/L` y recalcular `y3` con la nueva base, para que el canal rote sin ensancharse.
+- **Techo/suelo plano**: el segundo borde es horizontal al precio de P3; no aplicar la proyección perpendicular. Al mover P1/P2, recentrar solo el tiempo de P3 y conservar `y$` exacto.
+- **Canal disjunto**: P3 es el centro de la segunda línea; es paralela a la base, tiene la misma longitud y puede desplazarse libremente en 2D (la esencia del "disjunto").
+- La geometría se calcula SIEMPRE en pantalla (`getGeometry()` puro) y nunca muta datos dentro de `draw()`.
+
+### Testing de tools
+- El demo (`App.svelte`) corre `TestStack`: remonta grids, cambia timeframes y puede duplicar eventos. Para validar una tool, usar una página mínima (`new NightVision(container, { data })`) sin tests y con la pestaña enfocada.
+- Verificar con coordenadas reales: comparar `time2x/value2y` del layout del primitivo, no solo el estado de `dataExt`.
+
+### ⚠️ Regla 18: Estilos por defecto por tipo de herramienta
+Al cambiar el estilo de cualquier dibujo, esos valores deben reutilizarse en el siguiente dibujo del mismo tipo.
+
+- `DataHub.toolDefaults[type]` guarda los últimos settings; `FloatingToolbar.emitUpdate()` llama a `hub.setToolDefaults(selectedTool.type, toolSettings)` y `onCancel()` restaura el snapshot.
+- Cada `new*()` de un overlay debe inicializar:
+  ```js
+  settings: Object.assign({ /* defaults propios */ },
+      $core.hub.getToolDefaults(type) || {})
+  ```
+- La clave es el `type` del `selection-event` (p. ej. `rectangle`, `triangle`, `parallel-channel`, `text`, `price-label`, `long`/`short`, `segment`), **no** siempre `data.type` (RectTool guarda `data.type = 'segment'` pero se selecciona como `rectangle`).
+- `saveLayout()` incluye `chart.toolDefaults` y `loadLayout()` los restaura, por lo que los estilos persisten con el layout guardado.
+
+

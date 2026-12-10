@@ -149,13 +149,13 @@ newPosition(type) {
         target: targetPrice,
         stop: stopPrice,
         t2: t2,
-        settings: {
+        settings: Object.assign({
             profitColor: '#089981',
             lossColor: '#f23645',
             profitBg: 'rgba(8, 153, 129, 0.2)',
             lossBg: 'rgba(242, 54, 69, 0.2)',
             lineColor: '#787b86'
-        },
+        }, $core.hub.getToolDefaults(type) || {}),
         uuid: uuid
     }
 

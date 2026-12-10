@@ -1,6 +1,7 @@
 <script>
     import { onMount, onDestroy } from "svelte";
     import Events from "../core/events.js";
+    import DataHub from "../core/dataHub.js";
 
     // Common Tabs
     import CoordinatesTab from "./toolSettings/common/CoordinatesTab.svelte";
@@ -10,6 +11,8 @@
     // Style Tabs
     import LineStyle from "./toolSettings/styles/LineStyle.svelte";
     import RectangleStyle from "./toolSettings/styles/RectangleStyle.svelte";
+    import ChannelStyle from "./toolSettings/styles/ChannelStyle.svelte";
+    import PitchforkStyle from "./toolSettings/styles/PitchforkStyle.svelte";
     import FibonacciStyle from "./toolSettings/styles/FibonacciStyle.svelte";
     import MeasureStyle from "./toolSettings/styles/MeasureStyle.svelte";
     import TextStyle from "./toolSettings/styles/TextStyle.svelte";
@@ -19,6 +22,7 @@
     export let layout = {};
 
     let events = Events.instance(props.id);
+    let hub = DataHub.instance(props.id);
     let selectedTool = null;
     let visible = false;
     let x = 0;
@@ -56,6 +60,10 @@
         ray: LineStyle,
         "horizontal-ray": LineStyle,
         rectangle: RectangleStyle,
+        "parallel-channel": ChannelStyle,
+        "flat-channel": ChannelStyle,
+        "disjoint-channel": ChannelStyle,
+        pitchfork: PitchforkStyle,
         triangle: RectangleStyle,
         circle: RectangleStyle,
         ellipse: RectangleStyle,
@@ -65,6 +73,7 @@
         fibonacci: FibonacciStyle,
         "fibo-circle": FibonacciStyle,
         "fibo-wedge": FibonacciStyle,
+        "fibo-extension": FibonacciStyle,
         measure: MeasureStyle,
         range: MeasureStyle,
         text: TextStyle,
@@ -99,12 +108,16 @@
     }
 
     function hasBorder(type) {
-        return type !== "text" && !["fibonacci", "fibo-circle", "fibo-wedge"].includes(type);
+        return type !== "text" && !["fibonacci", "fibo-circle", "fibo-wedge", "fibo-extension"].includes(type);
     }
 
     function hasFill(type) {
         return [
             "rectangle",
+            "parallel-channel",
+            "flat-channel",
+            "disjoint-channel",
+            "pitchfork",
             "triangle",
             "circle",
             "ellipse",
@@ -114,6 +127,7 @@
             "fibonacci",
             "fibo-circle",
             "fibo-wedge",
+            "fibo-extension",
             "measure",
             "range",
             "position",
@@ -147,6 +161,14 @@
                 return "Etiqueta de precio";
             case "rectangle":
                 return "Rectángulo";
+            case "parallel-channel":
+                return "Canal paralelo";
+            case "flat-channel":
+                return "Techo/suelo plano";
+            case "disjoint-channel":
+                return "Canal disjunto";
+            case "pitchfork":
+                return "Pitchfork de Andrews";
             case "triangle":
                 return "Triángulo";
             case "circle":
@@ -174,6 +196,8 @@
                 return "Círculo de Fibonacci";
             case "fibo-wedge":
                 return "Cuña de Fibonacci";
+            case "fibo-extension":
+                return "Extensión de Fibonacci";
             case "measure":
             case "range":
                 return "Medida (Rango de precio / fecha)";
@@ -342,6 +366,8 @@
         if (selectedTool.settings) {
             Object.assign(selectedTool.settings, toolSettings);
         }
+        // Remember these styles for the next drawing of the same tool
+        hub.setToolDefaults(selectedTool.type, toolSettings);
         const payload = {
             uuid: selectedTool.uuid,
             settings: toolSettings,
@@ -412,6 +438,7 @@
                 payload.p2 = originalSnapshot.p2;
             }
             events.emitSpec(selectedTool.overlayUuid, "update-settings", payload);
+            hub.setToolDefaults(selectedTool.type, originalSnapshot.settings);
             loadToolData(selectedTool);
         }
         settingsOpen = false;

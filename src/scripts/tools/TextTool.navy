@@ -125,14 +125,14 @@ newText(toolType = 'text') {
             type: 'price-label',
             p1: [t, $],
             text: '',
-            settings: {
+            settings: Object.assign({
                 color: '#2962ff',
                 backColor: '#2962ff',
                 textColor: '#ffffff',
                 fontSize: 13,
                 bold: true,
                 showBackground: true
-            },
+            }, $core.hub.getToolDefaults('price-label') || {}),
             uuid: uuid
         }
         $core.dataExt.texts.push(textData)
@@ -142,7 +142,7 @@ newText(toolType = 'text') {
             type: 'text',
             p1: [t, $],
             text: 'Texto',
-            settings: {
+            settings: Object.assign({
                 color: '#ffffff',
                 backColor: 'rgba(18, 22, 34, 0.9)',
                 fontSize: 14,
@@ -150,7 +150,7 @@ newText(toolType = 'text') {
                 italic: false,
                 showBackground: false,
                 border: false
-            },
+            }, $core.hub.getToolDefaults('text') || {}),
             uuid: uuid
         }
         $core.dataExt.texts.push(textData)

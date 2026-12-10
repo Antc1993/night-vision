@@ -136,6 +136,7 @@ newEllipse() {
         p3: [t, $],
         p4: [t, $],
         uuid: uuid,
+        settings: Object.assign({}, $core.hub.getToolDefaults('ellipse') || {}),
         isDrawing: true
     }
 

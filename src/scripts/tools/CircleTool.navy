@@ -122,6 +122,7 @@ newCircle() {
         p1: [t, $],
         p2: [t, $],
         uuid: uuid,
+        settings: Object.assign({}, $core.hub.getToolDefaults('circle') || {}),
         isDrawing: true
     }
 

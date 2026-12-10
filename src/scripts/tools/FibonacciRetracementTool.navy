@@ -15,6 +15,8 @@ init() {
             fibos[fibo.uuid] = new $lib.FiboCircle($core, fibo, fibo.isDrawing || false)
         } else if (fibo.type === 'fibo-wedge') {
             fibos[fibo.uuid] = new $lib.FiboWedge($core, fibo, fibo.isDrawing || false)
+        } else if (fibo.type === 'fibo-extension') {
+            fibos[fibo.uuid] = new $lib.FiboExtension($core, fibo, fibo.isDrawing || false)
         } else {
             fibos[fibo.uuid] = new $lib.FiboRetracement($core, fibo, fibo.isDrawing || false)
         }
@@ -33,13 +35,18 @@ init() {
     const handleToolFiboWedge = event => {
         startDrawTool = 'fibo-wedge'
     }
+    const handleToolFiboExtension = event => {
+        startDrawTool = 'fibo-extension'
+    }
     $events.on($core.uuid + ':tool-fibos', handleToolFibos)
     $events.on($core.uuid + ':tool-fibo-circle', handleToolFiboCircle)
     $events.on($core.uuid + ':tool-fibo-wedge', handleToolFiboWedge)
+    $events.on($core.uuid + ':tool-fibo-extension', handleToolFiboExtension)
     if ($core.dataExt && $core.dataExt.uuid) {
         $events.on($core.dataExt.uuid + ':tool-fibos', handleToolFibos)
         $events.on($core.dataExt.uuid + ':tool-fibo-circle', handleToolFiboCircle)
         $events.on($core.dataExt.uuid + ':tool-fibo-wedge', handleToolFiboWedge)
+        $events.on($core.dataExt.uuid + ':tool-fibo-extension', handleToolFiboExtension)
     }
 
     $events.on($core.uuid + ':tool-started', activeUuid => {
@@ -153,9 +160,10 @@ newFibo(event, toolType = 'fibonacci') {
         p2: [t, $],
         uuid: uuid,
         type: toolType,
+        settings: Object.assign({}, $core.hub.getToolDefaults(toolType) || {}),
         isDrawing: true
     }
-    if (toolType === 'fibo-wedge') {
+    if (toolType === 'fibo-wedge' || toolType === 'fibo-extension') {
         fibo.p3 = [t, $]
     }
 
@@ -164,6 +172,8 @@ newFibo(event, toolType = 'fibonacci') {
         fibos[uuid] = new $lib.FiboCircle($core, fibo, true)
     } else if (toolType === 'fibo-wedge') {
         fibos[uuid] = new $lib.FiboWedge($core, fibo, true)
+    } else if (toolType === 'fibo-extension') {
+        fibos[uuid] = new $lib.FiboExtension($core, fibo, true)
     } else {
         fibos[uuid] = new $lib.FiboRetracement($core, fibo, true)
     }

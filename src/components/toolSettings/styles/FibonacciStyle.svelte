@@ -60,14 +60,35 @@
         { value: 4.618, color: "#a12f5a", enabled: false }
     ];
 
+    const fiboExtensionLevels = [
+        { value: 0, color: "#787b86", enabled: true },
+        { value: 0.236, color: "#f23645", enabled: false },
+        { value: 0.382, color: "#ff9800", enabled: false },
+        { value: 0.5, color: "#4caf50", enabled: false },
+        { value: 0.618, color: "#089981", enabled: true },
+        { value: 0.786, color: "#00bcd4", enabled: false },
+        { value: 1, color: "#787b86", enabled: true },
+        { value: 1.272, color: "#8bc34a", enabled: false },
+        { value: 1.618, color: "#2962ff", enabled: true },
+        { value: 2, color: "#009688", enabled: false },
+        { value: 2.618, color: "#e91e63", enabled: true },
+        { value: 3.618, color: "#2962ff", enabled: false },
+        { value: 4.236, color: "#f23645", enabled: false }
+    ];
+
     function getToolDefaultLevels(type) {
         if (type === "fibo-wedge") return fiboWedgeLevels;
         if (type === "fibo-circle") return fiboCircleLevels;
+        if (type === "fibo-extension") return fiboExtensionLevels;
         return fiboRetracementLevels;
     }
 
     $: if (!settings.levels || !settings.levels.length || (toolType === "fibo-wedge" && settings.levels.length === 6)) {
         settings.levels = JSON.parse(JSON.stringify(getToolDefaultLevels(toolType)));
+    }
+
+    $: if (toolType === "fibo-extension" && settings.extend === undefined) {
+        settings.extend = "none";
     }
 
     $: if (!settings.trendLine) {
@@ -253,7 +274,7 @@
             </div>
         </div>
 
-        {#if toolType === "fibonacci" || !toolType}
+        {#if toolType === "fibonacci" || toolType === "fibo-extension" || !toolType}
             <div class="tv-row-space">
                 <span class="tv-label">Ampliar</span>
                 <select
@@ -279,6 +300,19 @@
                 <span>Etiquetas / Valores</span>
             </label>
         </div>
+
+        {#if toolType === "fibo-extension"}
+            <div class="tv-row-space">
+                <label class="tv-checkbox-inline">
+                    <input
+                        type="checkbox"
+                        checked={settings.showPrices !== false}
+                        on:change={(e) => update("showPrices", e.target.checked)}
+                    />
+                    <span>Precios</span>
+                </label>
+            </div>
+        {/if}
 
         <!-- 2 Columns Grid of Levels -->
         <div class="tv-levels-grid">

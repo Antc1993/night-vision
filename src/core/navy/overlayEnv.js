@@ -25,6 +25,7 @@ import TrendLine from '../primitives/navyLib/trendLine.js'
 
 import Rectangle from '../primitives/navyLib/rectangle.js'
 import FiboRetracement from '../primitives/navyLib/fiboRetracement.js'
+import FiboExtension from '../primitives/navyLib/fiboExtension.js'
 import FiboCircle from '../primitives/navyLib/fiboCircle.js'
 import FiboWedge from '../primitives/navyLib/fiboWedge.js'
 import Measure from '../primitives/navyLib/measure.js'
@@ -39,6 +40,8 @@ import PositionTool from '../primitives/navyLib/positionTool.js'
 
 import Pin from '../primitives/navyLib/pin.js'
 import Triangle from '../primitives/navyLib/triangle.js'
+import ParallelChannel from '../primitives/navyLib/parallelChannel.js'
+import Pitchfork from '../primitives/navyLib/pitchfork.js'
 import PathToolPrimitive from '../primitives/navyLib/pathTool.js'
 import Circle from '../primitives/navyLib/circle.js'
 import Ellipse from '../primitives/navyLib/ellipse.js'
@@ -80,7 +83,7 @@ export default class OverlayEnv {
             candleBody, candleWick, volumeBar,
             fastSma, avgVolume, candleColor,
             roundRect, rescaleFont, drawArrow,
-            TrendLine, Segment, HorizontalLine, HorizontalRay, VerticalLine, TextAnnotation, PriceLabel, PositionTool, Pin, Rectangle, FiboRetracement, FiboCircle, FiboWedge, Measure, Triangle, PathToolPrimitive, Circle, Ellipse, Arc,
+            TrendLine, Segment, HorizontalLine, HorizontalRay, VerticalLine, TextAnnotation, PriceLabel, PositionTool, Pin, Rectangle, FiboRetracement, FiboExtension, FiboCircle, FiboWedge, Measure, Triangle, ParallelChannel, Pitchfork, PathToolPrimitive, Circle, Ellipse, Arc,
             Utils
         }
 

@@ -24,13 +24,15 @@
         let drawings = 0;
         let indicators = 0;
         if (hub && hub.data && hub.data.panes) {
-            const toolTypes = ["RectTool", "TriangleTool", "CircleTool", "EllipseTool", "ArcTool", "PathTool", "LineTool", "FibonacciRetracementTool", "MeasureTool", "TextTool", "PositionTool"];
+            const toolTypes = ["RectTool", "TriangleTool", "ParallelChannelTool", "PitchforkTool", "CircleTool", "EllipseTool", "ArcTool", "PathTool", "LineTool", "FibonacciRetracementTool", "MeasureTool", "TextTool", "PositionTool"];
             for (var pane of hub.data.panes) {
                 for (var ov of pane.overlays || []) {
                     if (ov.dataExt) {
                         if (ov.dataExt.lines) drawings += ov.dataExt.lines.length;
                         if (ov.dataExt.rectangles) drawings += ov.dataExt.rectangles.length;
                         if (ov.dataExt.triangles) drawings += ov.dataExt.triangles.length;
+                        if (ov.dataExt.channels) drawings += ov.dataExt.channels.length;
+                        if (ov.dataExt.pitchforks) drawings += ov.dataExt.pitchforks.length;
                         if (ov.dataExt.circles) drawings += ov.dataExt.circles.length;
                         if (ov.dataExt.ellipses) drawings += ov.dataExt.ellipses.length;
                         if (ov.dataExt.arcs) drawings += ov.dataExt.arcs.length;
@@ -76,6 +78,14 @@
             events.emit("tool-arc", "nada");
         } else if (type === "triangle") {
             events.emit("tool-triangle", "nada");
+        } else if (type === "parallel-channel") {
+            events.emit("tool-parallel-channel", "nada");
+        } else if (type === "flat-channel") {
+            events.emit("tool-parallel-channel", "flat");
+        } else if (type === "disjoint-channel") {
+            events.emit("tool-parallel-channel", "disjoint");
+        } else if (type === "pitchfork") {
+            events.emit("tool-pitchfork", "nada");
         } else if (type === "path") {
             events.emit("tool-path", "nada");
         } else if (type === "text") {
@@ -92,6 +102,8 @@
             events.emit("tool-fibo-circle", "nada");
         } else if (type === "fibo-wedge") {
             events.emit("tool-fibo-wedge", "nada");
+        } else if (type === "fibo-extension") {
+            events.emit("tool-fibo-extension", "nada");
         } else if (type === "measure") {
             events.emit("tool-measure", "nada");
         }
@@ -102,6 +114,14 @@
         openFlyout = openFlyout === name ? null : name;
     }
 
+    function selectLineGroup() {
+        if (["parallel-channel", "flat-channel", "disjoint-channel", "pitchfork"].includes(activeTool)) {
+            selectTool(activeTool, "nada");
+        } else {
+            selectTool("line", "segment");
+        }
+    }
+
     function clearAllDrawings() {
         events.emit("delete-all-tools");
         events.emit("chart:layout-changed");
@@ -110,7 +130,7 @@
 
     function clearAllIndicators() {
         if (hub && hub.data && hub.data.panes) {
-            const toolTypes = ["RectTool", "TriangleTool", "CircleTool", "EllipseTool", "ArcTool", "PathTool", "LineTool", "FibonacciRetracementTool", "MeasureTool", "TextTool", "PositionTool"];
+            const toolTypes = ["RectTool", "TriangleTool", "ParallelChannelTool", "PitchforkTool", "CircleTool", "EllipseTool", "ArcTool", "PathTool", "LineTool", "FibonacciRetracementTool", "MeasureTool", "TextTool", "PositionTool"];
             if (hub.data.panes[0]) {
                 hub.data.panes[0].overlays = (hub.data.panes[0].overlays || []).filter(
                     ov => ov.main || toolTypes.includes(ov.type)
@@ -157,15 +177,42 @@
     <div class="nvjs-tb-item-wrapper has-arrow">
         <button
             class="nvjs-tb-btn"
-            class:active={activeTool === "segment" || activeTool === "horizontal" || activeTool === "vertical" || activeTool === "ray"}
-            on:click={() => selectTool("line", "segment")}
-            title="Líneas de tendencia"
+            class:active={activeTool === "segment" || activeTool === "horizontal" || activeTool === "vertical" || activeTool === "ray" || activeTool === "parallel-channel" || activeTool === "flat-channel" || activeTool === "disjoint-channel" || activeTool === "pitchfork"}
+            on:click={selectLineGroup}
+            title={activeTool === "parallel-channel" ? "Canal paralelo" : activeTool === "flat-channel" ? "Techo/suelo plano" : activeTool === "disjoint-channel" ? "Canal disjunto" : activeTool === "pitchfork" ? "Pitchfork de Andrews" : "Líneas de tendencia"}
         >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <line x1="4" y1="20" x2="20" y2="4"></line>
-                <circle cx="4" cy="20" r="2" fill="currentColor"></circle>
-                <circle cx="20" cy="4" r="2" fill="currentColor"></circle>
-            </svg>
+            {#if activeTool === "parallel-channel"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <line x1="3" y1="16" x2="21" y2="7"></line>
+                    <line x1="3" y1="21" x2="21" y2="12"></line>
+                    <circle cx="8" cy="13.3" r="1.6" fill="currentColor"></circle>
+                    <circle cx="16" cy="9.3" r="1.6" fill="currentColor"></circle>
+                </svg>
+            {:else if activeTool === "flat-channel"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <line x1="3" y1="8" x2="21" y2="8"></line>
+                    <line x1="3" y1="21" x2="21" y2="13"></line>
+                    <circle cx="8" cy="18.7" r="1.6" fill="currentColor"></circle>
+                    <circle cx="16" cy="15" r="1.6" fill="currentColor"></circle>
+                </svg>
+            {:else if activeTool === "disjoint-channel"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <line x1="3" y1="15" x2="13" y2="9"></line>
+                    <line x1="11" y1="21" x2="21" y2="15"></line>
+                </svg>
+            {:else if activeTool === "pitchfork"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <line x1="4" y1="20" x2="22" y2="12"></line>
+                    <line x1="4" y1="20" x2="22" y2="4"></line>
+                    <line x1="4" y1="20" x2="22" y2="20"></line>
+                </svg>
+            {:else}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="4" y1="20" x2="20" y2="4"></line>
+                    <circle cx="4" cy="20" r="2" fill="currentColor"></circle>
+                    <circle cx="20" cy="4" r="2" fill="currentColor"></circle>
+                </svg>
+            {/if}
         </button>
         <button
             class="nvjs-tb-arrow-btn"
@@ -234,6 +281,63 @@
                     </span>
                     <span>Línea Semirrecta / Rayo</span>
                 </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={activeTool === "parallel-channel"}
+                    on:click={() => selectTool("parallel-channel", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <line x1="3" y1="16" x2="21" y2="7"></line>
+                            <line x1="3" y1="21" x2="21" y2="12"></line>
+                            <circle cx="8" cy="13.3" r="1.6" fill="currentColor"></circle>
+                            <circle cx="16" cy="9.3" r="1.6" fill="currentColor"></circle>
+                        </svg>
+                    </span>
+                    <span>Canal paralelo</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={activeTool === "flat-channel"}
+                    on:click={() => selectTool("flat-channel", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <line x1="3" y1="8" x2="21" y2="8"></line>
+                            <line x1="3" y1="21" x2="21" y2="13"></line>
+                            <circle cx="8" cy="18.7" r="1.6" fill="currentColor"></circle>
+                            <circle cx="16" cy="15" r="1.6" fill="currentColor"></circle>
+                        </svg>
+                    </span>
+                    <span>Techo/suelo plano</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={activeTool === "disjoint-channel"}
+                    on:click={() => selectTool("disjoint-channel", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <line x1="3" y1="15" x2="13" y2="9"></line>
+                            <line x1="11" y1="21" x2="21" y2="15"></line>
+                        </svg>
+                    </span>
+                    <span>Canal disjunto</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={activeTool === "pitchfork"}
+                    on:click={() => selectTool("pitchfork", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <line x1="3" y1="21" x2="22" y2="13"></line>
+                            <line x1="3" y1="21" x2="22" y2="4"></line>
+                            <line x1="3" y1="21" x2="22" y2="21"></line>
+                        </svg>
+                    </span>
+                    <span>Pitchfork de Andrews</span>
+                </button>
             </div>
         {/if}
     </div>
@@ -242,9 +346,9 @@
     <div class="nvjs-tb-item-wrapper has-arrow">
         <button
             class="nvjs-tb-btn"
-            class:active={["fibonacci", "fibo-circle", "fibo-wedge"].includes(activeTool)}
-            on:click={() => selectTool(["fibo-circle", "fibo-wedge"].includes(activeTool) ? activeTool : "fibonacci", "nada")}
-            title={activeTool === "fibo-circle" ? "Círculo de Fibonacci" : activeTool === "fibo-wedge" ? "Cuña de Fibonacci" : "Retroceso de Fibonacci"}
+            class:active={["fibonacci", "fibo-circle", "fibo-wedge", "fibo-extension"].includes(activeTool)}
+            on:click={() => selectTool(["fibo-circle", "fibo-wedge", "fibo-extension"].includes(activeTool) ? activeTool : "fibonacci", "nada")}
+            title={activeTool === "fibo-circle" ? "Círculo de Fibonacci" : activeTool === "fibo-wedge" ? "Cuña de Fibonacci" : activeTool === "fibo-extension" ? "Extensión de Fibonacci" : "Retroceso de Fibonacci"}
         >
             {#if activeTool === "fibo-circle"}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -260,6 +364,13 @@
                     <path d="M11 20 A 7 7 0 0 0 8.5 14"></path>
                     <path d="M16 20 A 12 12 0 0 0 11.5 10"></path>
                     <circle cx="4" cy="20" r="1.5" fill="currentColor"></circle>
+                </svg>
+            {:else if activeTool === "fibo-extension"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <polyline points="4,18 10,8 15,14"></polyline>
+                    <line x1="15" y1="5" x2="22" y2="5"></line>
+                    <line x1="15" y1="10" x2="22" y2="10"></line>
+                    <line x1="15" y1="20" x2="22" y2="20"></line>
                 </svg>
             {:else}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -330,6 +441,21 @@
                         </svg>
                     </span>
                     <span>Cuña de Fibonacci</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={activeTool === "fibo-extension"}
+                    on:click={() => selectTool("fibo-extension", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <polyline points="3,19 9,8 14,14"></polyline>
+                            <line x1="14" y1="5" x2="22" y2="5"></line>
+                            <line x1="14" y1="10" x2="22" y2="10"></line>
+                            <line x1="14" y1="20" x2="22" y2="20"></line>
+                        </svg>
+                    </span>
+                    <span>Extensión de Fibonacci</span>
                 </button>
             </div>
         {/if}

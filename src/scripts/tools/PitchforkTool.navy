@@ -1,0 +1,305 @@
+// Navy ~ 0.2-lite
+// <ds>Drawing Andrews pitchforks [3 clicks]</ds>
+
+[OVERLAY name = PitchforkTool, ctx = Canvas, version = 1.0.0]
+
+let pitchforks = {}
+let startDrawTool = false
+
+init() {
+    for (var pf of $core.dataExt.pitchforks || []) {
+        pitchforks[pf.uuid] = new $lib.Pitchfork($core, pf, pf.isDrawing || false)
+        pitchforks[pf.uuid].onSelect = pitchforkSelected
+        if (pf.isDrawing) {
+            pitchforks[pf.uuid].selected = true
+        }
+    }
+
+    const handleToolPitchfork = () => {
+        startDrawTool = true
+    }
+    $events.on($core.uuid + ':tool-pitchfork', handleToolPitchfork)
+    if ($core.dataExt && $core.dataExt.uuid) {
+        $events.on($core.dataExt.uuid + ':tool-pitchfork', handleToolPitchfork)
+    }
+
+    $events.on($core.uuid + ':tool-started', activeUuid => {
+        if (activeUuid !== $core.uuid) {
+            startDrawTool = false
+        }
+    })
+
+    $events.on($core.uuid + ':delete-tool', uuid => {
+        if (pitchforks[uuid]) removePitchfork(uuid)
+    })
+
+    $events.on('delete-all-tools', () => {
+        for (var uuid in pitchforks) {
+            delete pitchforks[uuid]
+        }
+        $core.dataExt.pitchforks = []
+        $events.emit('update-layout')
+        $events.emit('selection-event', null)
+    })
+
+    $events.on($core.uuid + ':selection-event', data => {
+        if (data && data.overlayUuid !== $core.uuid) {
+            let changed = false
+            for (var uuid in pitchforks) {
+                if (pitchforks[uuid].selected) {
+                    pitchforks[uuid].selected = false
+                    changed = true
+                }
+            }
+            if (changed) $events.emit('update-layout')
+        }
+    })
+
+    $events.on($core.uuid + ':update-settings', data => {
+        const { uuid, settings, p1, p2, p3, text } = data
+        if (pitchforks[uuid]) {
+            if (settings) {
+                pitchforks[uuid].data.settings = Object.assign(pitchforks[uuid].data.settings || {}, settings)
+            }
+            if (text !== undefined) {
+                pitchforks[uuid].data.text = text
+                if (pitchforks[uuid].data.settings) pitchforks[uuid].data.settings.text = text
+            }
+            if (p1 && pitchforks[uuid].pins[0]) {
+                pitchforks[uuid].data.p1 = p1
+                pitchforks[uuid].pins[0].t = p1[0]
+                pitchforks[uuid].pins[0].y$ = p1[1]
+            }
+            if (p2 && pitchforks[uuid].pins[1]) {
+                pitchforks[uuid].data.p2 = p2
+                pitchforks[uuid].pins[1].t = p2[0]
+                pitchforks[uuid].pins[1].y$ = p2[1]
+            }
+            if (p3 && pitchforks[uuid].pins[2]) {
+                pitchforks[uuid].data.p3 = p3
+                pitchforks[uuid].pins[2].t = p3[0]
+                pitchforks[uuid].pins[2].y$ = p3[1]
+            }
+            const d = $core.dataExt.pitchforks.find(x => x.uuid === uuid)
+            if (d) {
+                if (settings) d.settings = Object.assign(d.settings || {}, settings)
+                if (text !== undefined) {
+                    d.text = text
+                    if (d.settings) d.settings.text = text
+                }
+                if (p1) d.p1 = p1
+                if (p2) d.p2 = p2
+                if (p3) d.p3 = p3
+            }
+            pitchforks[uuid].update()
+            $events.emit('update-layout')
+        }
+    })
+}
+
+draw(ctx) {
+    for (var pf of Object.values(pitchforks)) {
+        pf.draw(ctx)
+    }
+}
+
+newPitchfork(event) {
+    if (!$core.dataExt.pitchforks) {
+        $core.dataExt.pitchforks = []
+    }
+
+    const cursor = $core.cursor || {}
+    const mouse = $core.mouse || {}
+    const layout = $core.layout
+
+    let cx = cursor.x !== undefined ? cursor.x : (mouse.x !== undefined ? mouse.x : 0)
+    let cy = cursor.y !== undefined ? cursor.y : (mouse.y !== undefined ? mouse.y : 0)
+
+    if (event && event.layerX != null && !isNaN(event.layerX)) cx = event.layerX
+    if (event && event.layerY != null && !isNaN(event.layerY)) cy = event.layerY
+
+    const x2tFn = layout ? (layout.x2time || layout.x2t) : null
+    let t = x2tFn && layout ? x2tFn.call(layout, cx) : null
+    if (t == null || isNaN(t)) {
+        t = (cursor.time != null && !isNaN(cursor.time)) ? cursor.time : cursor.ti
+    }
+    if ((t == null || isNaN(t)) && x2tFn) t = x2tFn.call(layout, cx)
+
+    let $ = layout ? layout.y2value(cy) : 0
+    let uuid = $lib.Utils.uuid3()
+
+    let pfData = {
+        type: 'pitchfork',
+        p1: [t, $],
+        p2: [t, $],
+        p3: [t, $],
+        uuid: uuid,
+        isDrawing: true,
+        settings: Object.assign({
+            color: '#2962ff',
+            lineWidth: 1.5,
+            lineStyle: 'solid',
+            showBackground: true,
+            backColor: '#2962ff',
+            fillColor: '#2962ff',
+            fillOpacity: 15,
+            textColor: '#ffffff',
+            extendLeft: false
+        }, $core.hub.getToolDefaults('pitchfork') || {})
+    }
+
+    $core.dataExt.pitchforks.push(pfData)
+    pitchforks[uuid] = new $lib.Pitchfork($core, pfData, true)
+    pitchforks[uuid].onSelect = pitchforkSelected
+    pitchforks[uuid].selected = true
+
+    $events.emit('tool-started', $core.uuid)
+    $events.emit('scroll-lock', true)
+    $events.emit('hub:set-drawing-in-progress', true)
+    $events.emit('update-layout')
+    startDrawTool = false
+    if (event) event.__toolCaptured = true
+}
+
+pitchforkSelected($uuid, openSettings = false) {
+    let selectedPf = null
+    for (var uuid in pitchforks) {
+        pitchforks[uuid].selected = uuid === $uuid
+        if (pitchforks[uuid].selected) selectedPf = pitchforks[uuid]
+    }
+
+    $events.emit('update-layout')
+
+    if (selectedPf) {
+        $events.emit('selection-event', {
+            uuid: $uuid,
+            overlayUuid: $core.uuid,
+            type: 'pitchfork',
+            settings: selectedPf.data.settings || {},
+            data: selectedPf.data,
+            x: $core.mouse ? $core.mouse.x : 0,
+            y: $core.mouse ? $core.mouse.y : 0,
+            gridOffset: $core.layout.sbMax[0],
+            paneOffset: $core.layout.offset,
+            openSettings: openSettings
+        })
+    } else {
+        $events.emit('selection-event', null)
+    }
+}
+
+removePitchfork(uuid) {
+    delete pitchforks[uuid]
+    $core.dataExt.pitchforks = $core.dataExt.pitchforks.filter(x => x.uuid !== uuid)
+    $events.emit('update-layout')
+    $events.emit('selection-event', null)
+}
+
+propagate(name, data) {
+    const list = (name === 'mousedown' || name === 'click' || name === 'dblclick') ? Object.values(pitchforks).slice().reverse() : Object.values(pitchforks)
+    for (var pf of list) {
+        if (pf[name]) pf[name](data)
+    }
+}
+
+dblclick(event) {
+    if (startDrawTool) return
+    const drawingPf = Object.values(pitchforks).find(x => x.isDrawing || x.pins.some(p => p.state === 'tracking'))
+    if (drawingPf) return
+    if ($core.hub?.isDrawingMode && $core.hub.isDrawingMode()) return
+
+    for (var pf of Object.values(pitchforks).slice().reverse()) {
+        if (pf.collision() || (pf.pins && pf.pins.some(p => p.hover()))) {
+            pitchforkSelected(pf.data.uuid, true)
+            if (event) {
+                event.__toolCaptured = true
+                if (event.stopPropagation) event.stopPropagation()
+            }
+            return
+        }
+    }
+}
+
+mousedown(event) {
+    if (startDrawTool) {
+        newPitchfork(event)
+        if (event) event.__toolCaptured = true
+        return
+    }
+
+    const drawingPf = Object.values(pitchforks).find(x => x.isDrawing || x.pins.some(p => p.state === 'tracking'))
+    if (drawingPf) {
+        drawingPf.mousedown(event)
+        if (event) event.__toolCaptured = true
+        return
+    }
+
+    if ($core.hub?.isDrawingMode && $core.hub.isDrawingMode()) {
+        return
+    }
+
+    if (event && (event.__toolCaptured || $lib.Utils.defaultPrevented(event))) {
+        return
+    }
+
+    if (event && event.detail === 2) {
+        for (var pf of Object.values(pitchforks).slice().reverse()) {
+            if (pf.collision() || (pf.pins && pf.pins.some(p => p.hover()))) {
+                pitchforkSelected(pf.data.uuid, true)
+                event.__toolCaptured = true
+                return
+            }
+        }
+    }
+
+    let hit = false
+    for (var pf2 of Object.values(pitchforks).slice().reverse()) {
+        if (pf2.collision() || pf2.pins.some(p => p.hover())) {
+            hit = true
+            break
+        }
+    }
+
+    if (!hit) {
+        const hadSelected = Object.values(pitchforks).some(x => x.selected)
+        if (hadSelected) {
+            pitchforkSelected(null)
+        }
+    }
+
+    $events.emit('update-layout')
+    propagate('mousedown', event)
+}
+
+mouseup(event) {
+    propagate('mouseup', event)
+}
+
+mousemove(event) {
+    propagate('mousemove', event)
+}
+
+keydown(event) {
+    if (event.code === 'Escape') {
+        const drawingPf = Object.values(pitchforks).find(x => x.isDrawing || x.pins.some(p => p.state === 'tracking'))
+        if (drawingPf) {
+            removePitchfork(drawingPf.data.uuid)
+            $events.emit('scroll-lock', false)
+            $events.emit('hub:set-drawing-in-progress', false)
+            $events.emit('hub:set-drawing-tool', null)
+            return
+        }
+        if (startDrawTool) {
+            startDrawTool = false
+            $events.emit('hub:set-drawing-tool', null)
+            return
+        }
+    }
+
+    if (event.code === 'Backspace' || event.code === 'Delete') {
+        let s = Object.values(pitchforks).find(x => x.selected)
+        if (s) removePitchfork(s.data.uuid)
+    }
+}
+
+legend() => null

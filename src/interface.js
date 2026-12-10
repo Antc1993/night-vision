@@ -351,6 +351,7 @@ class NightVision {
                 timezone: this.timezone,
                 range: options.includeRange ? this.range : undefined,
                 colors: this.colors ? JSON.parse(JSON.stringify(this.colors)) : {},
+                toolDefaults: JSON.parse(JSON.stringify(this.hub?.toolDefaults || {})),
                 mainOverlay: mainOv ? {
                     type: mainOv.type,
                     props: JSON.parse(JSON.stringify(mainOv.props || {})),
@@ -432,6 +433,11 @@ class NightVision {
             }
             if (layoutData.chart.colors) {
                 this.colors = Object.assign(this.colors || {}, layoutData.chart.colors)
+            }
+            if (layoutData.chart.toolDefaults && this.hub) {
+                this.hub.toolDefaults = Object.assign(
+                    {}, this.hub.toolDefaults || {}, layoutData.chart.toolDefaults
+                )
             }
             if (layoutData.chart.range && Array.isArray(layoutData.chart.range)) {
                 this.range = layoutData.chart.range

@@ -117,7 +117,7 @@ newPath() {
         closed: false,
         uuid: uuid,
         isDrawing: true,
-        settings: {
+        settings: Object.assign({
             color: '#2962ff',
             lineWidth: 2,
             lineStyle: 'solid',
@@ -125,7 +125,7 @@ newPath() {
             fill: false,
             fillColor: '#2962ff',
             fillOpacity: 15
-        }
+        }, $core.hub.getToolDefaults('path') || {})
     }
 
     $core.dataExt.paths.push(pathData)
