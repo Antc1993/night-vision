@@ -3,8 +3,14 @@
 
 import Const from '../../stuff/constants.js'
 import Utils from '../../stuff/utils.js'
+import { formatCompact } from '../i18n.js'
 
 const HPX = Const.HPX
+
+// Abbreviate large values using locale-aware units (see i18n.js)
+function formatValue(v, prec = 2) {
+    return formatCompact(v, prec)
+}
 
 function body(props, layout, scale, side, ctx) {
 
@@ -29,7 +35,7 @@ function body(props, layout, scale, side, ctx) {
         var offst = side === 'left' ? -10 : 10
         ctx.textAlign = side === 'left' ? 'end' : 'start'
         let d = scale.prec
-        ctx.fillText(p[1].toFixed(d), x1 + offst, p[0] + 4)
+        ctx.fillText(formatValue(p[1], d), x1 + offst, p[0] + 4)
     }
 
     ctx.stroke()
@@ -81,7 +87,7 @@ function panel(props, layout, scale, side, ctx) {
 
     const panHeight = props.config.PANHEIGHT
     let $ = props.cursor.scales[scale.scaleSpecs.id] || 0
-    let lbl = $.toFixed(scale.prec)
+    let lbl = formatValue($, scale.prec)
     ctx.fillStyle = props.colors.panel
     var S = side === 'right' ? 1 : 0
     let panWidth = layout.sbMax[S] - 5
@@ -97,9 +103,11 @@ function panel(props, layout, scale, side, ctx) {
 
 function tracker(props, layout, scale, side, ctx, tracker) {
     const panHeight = Math.floor(props.config.PANHEIGHT * 0.8)
-    const ct = props.config.CANDLE_TIME && props.timeFrame >= Const.MINUTE
+    const ct = props.config.CANDLE_TIME &&
+        props.timeFrame >= Const.MINUTE &&
+        tracker.showTime !== false
     let $ = tracker.value
-    let lbl = $.toFixed(scale.prec)
+    let lbl = formatValue($, scale.prec)
     ctx.fillStyle = tracker.color
     var S = side === 'right' ? 1 : 0
     let panWidth = layout.sbMax[S] - 5
@@ -108,7 +116,7 @@ function tracker(props, layout, scale, side, ctx, tracker) {
     let a = S ? 7 : panWidth - 3
     let h = ct ? Math.floor(panHeight * 1.75) + 2 + HPX : panHeight
     roundRect(ctx, x , y, panWidth, h, 3, S)
-    ctx.fillStyle = props.colors.back
+    ctx.fillStyle = tracker.textColor || props.colors.back
     ctx.textAlign = S ? 'left' : 'right'
     ctx.fillText(lbl, a, y + panHeight - 4) // TODO: remove hardcode
     if (ct) {

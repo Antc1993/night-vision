@@ -1,6 +1,8 @@
 <script>
 // Show this when there's no main data
 
+import { t } from '../core/i18n.js'
+
 export let props
 
 $:style = `
@@ -23,5 +25,5 @@ $:style = `
 }
 </style>
 <div class="nvjs-no-data-stub" {style}>
-    No data ¯\_( °﹏°)_/¯
+    {$t("panel.noData")} ¯\_( °﹏°)_/¯
 </div>

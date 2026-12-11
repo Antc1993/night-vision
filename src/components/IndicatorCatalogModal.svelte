@@ -3,6 +3,7 @@
     import Events from "../core/events.js";
     import DataHub from "../core/dataHub.js";
     import Scripts from "../core/scripts.js";
+    import { t, lang } from "../core/i18n.js";
 
     export let props = {};
     export let layout = {};
@@ -32,6 +33,7 @@
             category: "trend",
             catLabel: "Tendencia",
             desc: "Media móvil simple calculada promediando los precios de cierre sobre un periodo determinado.",
+            descEn: "Simple moving average calculated by averaging closing prices over a given period.",
             pane: "main",
             isOverlay: false
         },
@@ -41,6 +43,7 @@
             category: "trend",
             catLabel: "Tendencia",
             desc: "Media móvil exponencial que otorga mayor ponderación a los precios más recientes.",
+            descEn: "Exponential moving average that gives more weight to recent prices.",
             pane: "main",
             isOverlay: false
         },
@@ -50,6 +53,7 @@
             category: "trend",
             catLabel: "Tendencia",
             desc: "Media móvil de Hull diseñada para reducir el retraso mejorando la suavidad.",
+            descEn: "Hull moving average designed to reduce lag while improving smoothness.",
             pane: "main",
             isOverlay: false
         },
@@ -59,6 +63,7 @@
             category: "trend",
             catLabel: "Tendencia",
             desc: "Filtro gaussiano que reduce el rezago y elimina el ruido de mercado eficientemente.",
+            descEn: "Gaussian filter that reduces lag and removes market noise efficiently.",
             pane: "main",
             isOverlay: false
         },
@@ -68,6 +73,7 @@
             category: "trend",
             catLabel: "Tendencia",
             desc: "Media móvil ponderada por el volumen de negociación de cada barra.",
+            descEn: "Moving average weighted by each bar's trading volume.",
             pane: "main",
             isOverlay: false
         },
@@ -77,6 +83,7 @@
             category: "trend",
             catLabel: "Tendencia / Volumen",
             desc: "Precio promedio ponderado por volumen con reinicio por sesión y bandas de desviación estándar.",
+            descEn: "Volume-weighted average price with session reset and standard deviation bands.",
             pane: "main",
             isOverlay: false
         },
@@ -86,6 +93,7 @@
             category: "trend",
             catLabel: "Tendencia",
             desc: "Media móvil simétricamente ponderada sobre un rango de 4 barras.",
+            descEn: "Symmetrically weighted moving average over a 4-bar range.",
             pane: "main",
             isOverlay: false
         },
@@ -95,6 +103,7 @@
             category: "trend",
             catLabel: "Tendencia",
             desc: "Stop and Reverse parabólico para identificar puntos potenciales de cambio de tendencia.",
+            descEn: "Parabolic Stop and Reverse to identify potential trend reversal points.",
             pane: "main",
             isOverlay: false
         },
@@ -104,6 +113,7 @@
             category: "trend",
             catLabel: "Tendencia",
             desc: "Sistema integral de líneas Tenkan, Kijun, Senkou Span A/B y nube de soporte/resistencia.",
+            descEn: "Complete system of Tenkan, Kijun, Senkou Span A/B lines and support/resistance cloud.",
             pane: "main",
             isOverlay: false
         },
@@ -113,6 +123,7 @@
             category: "trend",
             catLabel: "Tendencia",
             desc: "Cinta de múltiples medias móviles exponenciales para evaluar fuerza tendencial.",
+            descEn: "Multiple exponential moving averages ribbon to gauge trend strength.",
             pane: "main",
             isOverlay: false
         },
@@ -124,6 +135,7 @@
             category: "oscillators",
             catLabel: "Oscilador",
             desc: "Mide la velocidad y cambio de los movimientos de precio para detectar sobrecompra y sobreventa (70/30).",
+            descEn: "Measures the speed and change of price movements to detect overbought and oversold conditions (70/30).",
             pane: "new",
             isOverlay: false
         },
@@ -133,6 +145,7 @@
             category: "oscillators",
             catLabel: "Oscilador",
             desc: "Diferencia entre medias móviles rápidas y lentas con línea de señal e histograma.",
+            descEn: "Difference between fast and slow moving averages with signal line and histogram.",
             pane: "new",
             isOverlay: false
         },
@@ -142,6 +155,7 @@
             category: "oscillators",
             catLabel: "Oscilador",
             desc: "Compara el precio de cierre actual con el rango de precios en un periodo dado (%K, %D).",
+            descEn: "Compares the current close with the price range over a given period (%K, %D).",
             pane: "new",
             isOverlay: false
         },
@@ -151,6 +165,7 @@
             category: "oscillators",
             catLabel: "Oscilador",
             desc: "Mide la desviación del precio respecto a su media estadística para detectar ciclos.",
+            descEn: "Measures price deviation from its statistical mean to detect cycles.",
             pane: "new",
             isOverlay: false
         },
@@ -160,6 +175,7 @@
             category: "oscillators",
             catLabel: "Oscilador",
             desc: "Calcula el momentum sobre la suma de ganancias y pérdidas recientes.",
+            descEn: "Calculates momentum from the sum of recent gains and losses.",
             pane: "new",
             isOverlay: false
         },
@@ -169,6 +185,7 @@
             category: "oscillators",
             catLabel: "Oscilador",
             desc: "Oscilador de centro de gravedad con retraso mínimo para anticipar giros.",
+            descEn: "Center of gravity oscillator with minimal lag to anticipate turns.",
             pane: "new",
             isOverlay: false
         },
@@ -178,6 +195,7 @@
             category: "oscillators",
             catLabel: "Oscilador",
             desc: "Evalúa la presencia y fuerza de una tendencia direccional (+DI, -DI y ADX).",
+            descEn: "Evaluates the presence and strength of a directional trend (+DI, -DI and ADX).",
             pane: "new",
             isOverlay: false
         },
@@ -187,6 +205,7 @@
             category: "oscillators",
             catLabel: "Oscilador",
             desc: "RSI ponderado por volumen, indicando la presión compradora y vendedora de capital.",
+            descEn: "Volume-weighted RSI, indicating buying and selling pressure.",
             pane: "new",
             isOverlay: false
         },
@@ -196,6 +215,7 @@
             category: "oscillators",
             catLabel: "Oscilador",
             desc: "Mide la tasa de aceleración del precio comparando el cierre actual con el de n periodos atrás.",
+            descEn: "Measures price acceleration by comparing the current close with the close n periods ago.",
             pane: "new",
             isOverlay: false
         },
@@ -205,6 +225,7 @@
             category: "oscillators",
             catLabel: "Oscilador",
             desc: "Variación porcentual entre el precio actual y el de hace n periodos.",
+            descEn: "Percentage change between the current price and the price n periods ago.",
             pane: "new",
             isOverlay: false
         },
@@ -214,6 +235,7 @@
             category: "oscillators",
             catLabel: "Oscilador",
             desc: "Oscilador de doble suavizado para capturar el momentum eliminando oscilaciones falsas.",
+            descEn: "Double-smoothed oscillator to capture momentum while removing false swings.",
             pane: "new",
             isOverlay: false
         },
@@ -223,6 +245,7 @@
             category: "oscillators",
             catLabel: "Oscilador",
             desc: "Oscilador de rango dinámico escalado de 0 a -100 para niveles de sobrecompra y sobreventa.",
+            descEn: "Dynamic range oscillator scaled from 0 to -100 for overbought and oversold levels.",
             pane: "new",
             isOverlay: false
         },
@@ -234,6 +257,7 @@
             category: "volatility",
             catLabel: "Volatilidad",
             desc: "Bandas de volatilidad compuestas por una media central y desviaciones estándar superior e inferior.",
+            descEn: "Volatility bands made of a central moving average and upper/lower standard deviations.",
             pane: "main",
             isOverlay: false
         },
@@ -243,6 +267,7 @@
             category: "volatility",
             catLabel: "Volatilidad",
             desc: "Mide el ancho porcentual entre las bandas de Bollinger para detectar compresión/expansión.",
+            descEn: "Measures the percentage width between Bollinger Bands to detect compression/expansion.",
             pane: "new",
             isOverlay: false
         },
@@ -252,6 +277,7 @@
             category: "volatility",
             catLabel: "Volatilidad",
             desc: "Mide la volatilidad promedio del mercado en unidades absolutas de precio.",
+            descEn: "Measures average market volatility in absolute price units.",
             pane: "new",
             isOverlay: false
         },
@@ -261,6 +287,7 @@
             category: "volatility",
             catLabel: "Volatilidad",
             desc: "Average True Range normalizado como porcentaje del precio.",
+            descEn: "Average True Range normalized as a percentage of price.",
             pane: "new",
             isOverlay: false
         },
@@ -270,6 +297,7 @@
             category: "volatility",
             catLabel: "Volatilidad",
             desc: "Canales de volatilidad basados en EMA y múltiplos del Average True Range (ATR).",
+            descEn: "Volatility channels based on EMA and multiples of Average True Range (ATR).",
             pane: "main",
             isOverlay: false
         },
@@ -279,6 +307,7 @@
             category: "volatility",
             catLabel: "Volatilidad",
             desc: "Mide el ancho de los canales de Keltner.",
+            descEn: "Measures the width of Keltner Channels.",
             pane: "new",
             isOverlay: false
         },
@@ -288,6 +317,7 @@
             category: "volatility",
             catLabel: "Volatilidad",
             desc: "Bandas multinivel de alta precisión con zonas sombreadas de soporte y resistencia.",
+            descEn: "High-precision multi-level bands with shaded support and resistance zones.",
             pane: "main",
             isOverlay: false
         },
@@ -299,6 +329,7 @@
             category: "volume",
             catLabel: "Volumen",
             desc: "Barras de volumen discretas en el fondo del gráfico principal con línea SMA opcional.",
+            descEn: "Discrete volume bars at the bottom of the main chart with an optional SMA line.",
             pane: "main",
             isOverlay: false
         },
@@ -308,6 +339,7 @@
             category: "volume",
             catLabel: "Volumen",
             desc: "Panel independiente de volumen con barras alcistas/bajistas y media móvil SMA.",
+            descEn: "Standalone volume panel with bullish/bearish bars and SMA moving average.",
             pane: "new",
             isOverlay: false
         },
@@ -317,6 +349,7 @@
             category: "volume",
             catLabel: "Volumen",
             desc: "Histograma diferencial de volumen comprador vs vendedor (Order Flow Delta).",
+            descEn: "Differential volume histogram of buyers vs sellers (Order Flow Delta).",
             pane: "new",
             isOverlay: false
         }
@@ -330,16 +363,17 @@
         { id: "volume", label: "Volumen" }
     ];
 
-    $: CATEGORIES = customIndicators.length > 0
+    $: CATEGORIES = (customIndicators.length > 0
         ? [
-            { id: "all", label: "Todos" },
-            { id: "custom", label: "Personalizados" },
-            { id: "trend", label: "Tendencia" },
-            { id: "oscillators", label: "Osciladores" },
-            { id: "volatility", label: "Volatilidad" },
-            { id: "volume", label: "Volumen" }
+            { id: "all" },
+            { id: "custom" },
+            { id: "trend" },
+            { id: "oscillators" },
+            { id: "volatility" },
+            { id: "volume" }
           ]
-        : BASE_CATEGORIES;
+        : BASE_CATEGORIES
+    ).map(c => ({ ...c, label: $t("panel." + c.id) }));
 
     function getCategoryCount(catId) {
         if (catId === "all") return allIndicators.length;
@@ -492,9 +526,9 @@
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2962ff" stroke-width="2">
                     <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
                 </svg>
-                <span class="tv-title-text">Indicadores, Métricas y Estrategias</span>
+                <span class="tv-title-text">{$t("panel.catalogTitle")}</span>
             </div>
-            <button class="tv-close-btn" on:click={onClose} title="Cerrar">
+            <button class="tv-close-btn" on:click={onClose} title={$t("common.close")}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="18" y1="6" x2="6" y2="18"></line>
                     <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -511,7 +545,7 @@
             <input
                 type="text"
                 class="tv-search-input"
-                placeholder="Buscar indicador (ej. RSI, SMA, Bollinger, Volumen...)"
+                placeholder={$t("panel.searchIndicators")}
                 bind:value={searchQuery}
             />
             {#if searchQuery}
@@ -523,7 +557,7 @@
         <div class="tv-catalog-body">
             <!-- Left Column: Categorías Menu -->
             <div class="tv-cat-sidebar">
-                <div class="tv-cat-sidebar-title">Categorías</div>
+                <div class="tv-cat-sidebar-title">{$t("panel.categories")}</div>
                 {#each CATEGORIES as cat}
                     {@const count = getCategoryCount(cat.id)}
                     <button
@@ -545,7 +579,7 @@
                             <circle cx="11" cy="11" r="8"></circle>
                             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                         </svg>
-                        <span>No se encontraron indicadores para "{searchQuery}"</span>
+                        <span>{$t("panel.noResults", { q: searchQuery })}</span>
                     </div>
                 {:else}
                     {#each filteredIndicators as item}
@@ -556,21 +590,21 @@
                                     <span class="tv-ind-type">{item.type}</span>
                                     <span class="tv-ind-name">{item.name}</span>
                                 </div>
-                                <div class="tv-ind-desc">{item.desc}</div>
+                                <div class="tv-ind-desc">{$lang === "en" && item.descEn ? item.descEn : item.desc}</div>
                             </div>
 
                             <div class="tv-ind-meta">
-                                <span class="tv-badge-cat" class:custom={item.isCustom}>{item.catLabel}</span>
+                                <span class="tv-badge-cat" class:custom={item.isCustom}>{item.category ? $t("panel." + item.category) : item.catLabel}</span>
                                 <span class="tv-badge-pane" class:main={item.pane === "main"}>
-                                    {item.pane === "main" ? "Principal" : "Sub-panel"}
+                                    {item.pane === "main" ? $t("panel.mainPane") : $t("panel.subPanel")}
                                 </span>
                                 {#if item.author}
-                                    <span class="tv-badge-author" title="Autor">{item.author}</span>
+                                    <span class="tv-badge-author" title={$t("panel.author")}>{item.author}</span>
                                 {/if}
                                 <button
                                     class="tv-add-btn"
                                     class:added={lastAdded === item.type}
-                                    title="Añadir al gráfico"
+                                    title={$t("panel.addToChart")}
                                     on:click|stopPropagation={() => addIndicatorItem(item)}
                                 >
                                     {#if lastAdded === item.type}
@@ -588,8 +622,8 @@
 
         <!-- Footer -->
         <div class="tv-modal-footer">
-            <span class="tv-footer-hint">Haz clic en cualquier indicador o en el botón <strong>+</strong> para insertarlo.</span>
-            <button class="tv-btn-primary" on:click={onClose}>Listo</button>
+            <span class="tv-footer-hint">{$t("panel.catalogHint")}</span>
+            <button class="tv-btn-primary" on:click={onClose}>{$t("panel.done")}</button>
         </div>
     </div>
 {/if}

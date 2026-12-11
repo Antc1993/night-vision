@@ -2,6 +2,7 @@
     import { onDestroy } from "svelte";
     import Events from "../core/events.js";
     import DataHub from "../core/dataHub.js";
+    import { t } from "../core/i18n.js";
 
     export let id = 0; // Pane index
     export let props = {};
@@ -77,7 +78,7 @@
     <div class="nvjs-pane-controls" style={topStyle} on:mousedown|stopPropagation on:click|stopPropagation>
         <!-- 1. Move Up (only if not first pane) -->
         {#if id > 0}
-            <button class="nvjs-pane-btn" on:click={onMoveUp} title="Mover panel hacia arriba">
+            <button class="nvjs-pane-btn" on:click={onMoveUp} title={$t("panel.moveUp")}>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                     <line x1="12" y1="19" x2="12" y2="5"></line>
                     <polyline points="5 12 12 5 19 12"></polyline>
@@ -87,7 +88,7 @@
 
         <!-- 2. Move Down (only if not last pane) -->
         {#if id < totalPanes - 1}
-            <button class="nvjs-pane-btn" on:click={onMoveDown} title="Mover panel hacia abajo">
+            <button class="nvjs-pane-btn" on:click={onMoveDown} title={$t("panel.moveDown")}>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                     <line x1="12" y1="5" x2="12" y2="19"></line>
                     <polyline points="19 12 12 19 5 12"></polyline>
@@ -97,7 +98,7 @@
 
         <!-- 3. Delete Pane (if not main pane) -->
         {#if !main}
-            <button class="nvjs-pane-btn nvjs-pane-btn-delete" on:click={onDelete} title="Eliminar panel">
+            <button class="nvjs-pane-btn nvjs-pane-btn-delete" on:click={onDelete} title={$t("panel.deletePane")}>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="3 6 5 6 21 6"></polyline>
                     <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
@@ -106,7 +107,7 @@
         {/if}
 
         <!-- 4. Collapse / Minimize Pane -->
-        <button class="nvjs-pane-btn" class:active={isCollapsed} on:click={onCollapse} title={isCollapsed ? "Expandir panel" : "Minimizar panel"}>
+        <button class="nvjs-pane-btn" class:active={isCollapsed} on:click={onCollapse} title={isCollapsed ? $t("panel.expandPane") : $t("panel.collapsePane")}>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="4 14 12 8 20 14"></polyline>
                 <polyline points="4 19 12 13 20 19"></polyline>
@@ -114,7 +115,7 @@
         </button>
 
         <!-- 5. Maximize / Restore Pane -->
-        <button class="nvjs-pane-btn" class:active={isMaximized} on:click={onMaximize} title={isMaximized ? "Restaurar tamaño" : "Maximizar panel"}>
+        <button class="nvjs-pane-btn" class:active={isMaximized} on:click={onMaximize} title={isMaximized ? $t("panel.restoreSize") : $t("panel.maximizePane")}>
             {#if isMaximized}
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M4 14h6v6m10-10h-6V4M14 10l7-7M10 14l-7 7"></path>

@@ -5,6 +5,7 @@
     import Events from "../core/events.js";
     import DataHub from "../core/dataHub.js";
     import icons from "../assets/icons.json";
+    import { t } from "../core/i18n.js";
 
     export let gridId; // gridId
     export let ov; // Overlay
@@ -144,7 +145,7 @@
     <button
         class="nvjs-btn"
         on:click={onDisplayClick}
-        title={display ? "Ocultar" : "Mostrar"}
+        title={display ? $t("panel.hide") : $t("panel.show")}
     >
         {#if display}
             <svg
@@ -183,7 +184,7 @@
     <button
         class="nvjs-btn"
         on:click={onSettingsClick}
-        title="Opciones / Propiedades"
+        title={$t("panel.properties")}
     >
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
             <polygon
@@ -206,7 +207,7 @@
     <button
         class="nvjs-btn"
         on:click={onCodeClick}
-        title="Código fuente / Info"
+        title={$t("panel.source")}
     >
         <svg
             width="15"
@@ -227,7 +228,7 @@
     <button
         class="nvjs-btn nvjs-btn-delete"
         on:click={onDeleteClick}
-        title="Eliminar indicador"
+        title={$t("panel.deleteIndicator")}
     >
         <svg
             width="15"
@@ -247,7 +248,7 @@
     </button>
 
     <!-- 5. More Options Button -->
-    <button class="nvjs-btn" on:click={toggleMenu} title="Más opciones">
+    <button class="nvjs-btn" on:click={toggleMenu} title={$t("panel.moreOptions")}>
         <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
             <circle cx="5" cy="12" r="1.7"></circle>
             <circle cx="12" cy="12" r="1.7"></circle>
@@ -260,27 +261,27 @@
         <div class="nvjs-more-menu" on:click|stopPropagation>
             {#if gridId > 0}
                 <button class="nvjs-menu-item" on:click={onMoveUp}>
-                    ↑ Mover a panel superior
+                    {$t("panel.moveToUpperPane")}
                 </button>
             {/if}
             {#if gridId < totalPanes - 1}
                 <button class="nvjs-menu-item" on:click={onMoveDown}>
-                    ↓ Mover a panel inferior
+                    {$t("panel.moveToLowerPane")}
                 </button>
             {/if}
             <button class="nvjs-menu-item" on:click={onMoveNewPane}>
-                + Crear nuevo panel
+                {$t("panel.createNewPane")}
             </button>
             <div class="nvjs-menu-divider"></div>
             <button class="nvjs-menu-item" on:click={onSettingsClick}>
-                ⚙ Configuración...
+                {$t("panel.settingsMenu")}
             </button>
             <button class="nvjs-menu-item" on:click={onReset}>
-                ↺ Restablecer valores
+                {$t("panel.resetValues")}
             </button>
             <div class="nvjs-menu-divider"></div>
             <button class="nvjs-menu-item danger" on:click={onDeleteClick}>
-                🗑 Eliminar
+                🗑 {$t("common.delete")}
             </button>
         </div>
     {/if}

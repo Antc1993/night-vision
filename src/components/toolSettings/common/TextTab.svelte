@@ -1,16 +1,18 @@
 <script>
+    import { t } from "../../../core/i18n.js";
+
     export let text = "";
     export let onUpdate = () => {};
 </script>
 
 <div class="tv-text-container">
     <div class="tv-field-row full-col">
-        <label for="nvjs-tool-text">Texto de la figura</label>
+        <label for="nvjs-tool-text">{$t("text.figureText")}</label>
         <input
             id="nvjs-tool-text"
             type="text"
             class="tv-input full-width"
-            placeholder="Añadir texto..."
+            placeholder={$t("text.placeholder")}
             bind:value={text}
             on:input={() => onUpdate()}
         />

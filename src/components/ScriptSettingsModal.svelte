@@ -3,6 +3,7 @@
     import Events from "../core/events.js";
     import DataHub from "../core/dataHub.js";
     import Scripts from "../core/scripts.js";
+    import { t } from "../core/i18n.js";
 
     export let props = {};
     export let layout = {};
@@ -403,12 +404,18 @@
     }
 
     function getInputLabel(key) {
+        const tk = "prop.input." + key;
+        const tr = $t(tk);
+        if (tr !== tk) return tr;
         if (propsSchema[key]?.title) return propsSchema[key].title;
         if (INPUT_LABELS[key]) return INPUT_LABELS[key];
         return formatPropLabel(key);
     }
 
     function getColorLabel(key) {
+        const tk = "prop.color." + key;
+        const tr = $t(tk);
+        if (tr !== tk) return tr;
         if (propsSchema[key]?.title) return propsSchema[key].title;
         if (COLOR_LABELS[key]) return COLOR_LABELS[key];
         return formatPropLabel(key);
@@ -486,7 +493,7 @@
                 <span class="tv-title-icon">⬡</span>
                 <span class="tv-title-text">{title}</span>
             </div>
-            <button class="tv-close-btn" on:click={onCancel} title="Cerrar">
+            <button class="tv-close-btn" on:click={onCancel} title={$t("common.close")}>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="18" y1="6" x2="6" y2="18"></line>
                     <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -497,16 +504,16 @@
         <!-- Tabs Navigation -->
         <div class="tv-tabs-nav">
             <button class="tv-tab-item" class:active={activeTab === "inputs"} on:click={() => (activeTab = "inputs")}>
-                Entradas
+                {$t("settings.inputs")}
             </button>
             <button class="tv-tab-item" class:active={activeTab === "style"} on:click={() => (activeTab = "style")}>
-                Estilo
+                {$t("common.style")}
             </button>
             <button class="tv-tab-item" class:active={activeTab === "visibility"} on:click={() => (activeTab = "visibility")}>
-                Visibilidad
+                {$t("common.visibility")}
             </button>
             <button class="tv-tab-item" class:active={activeTab === "code"} on:click={() => (activeTab = "code")}>
-                Info / Código
+                {$t("settings.infoCode")}
             </button>
         </div>
 
@@ -516,9 +523,9 @@
                 <div class="tv-inputs-container">
                     {#if inputKeys.length === 0}
                         <div class="tv-empty-msg">
-                            Este indicador no tiene entradas de cálculo configurables.
+                            {$t("settings.emptyInputs")}
                             <div style="font-size: 11px; opacity: 0.7; margin-top: 6px;">
-                                Puedes personalizar sus colores y estilos en la pestaña <strong>Estilo</strong>.
+                                {$t("settings.emptyInputsHint")}
                             </div>
                         </div>
                     {:else}
@@ -560,14 +567,14 @@
                                             on:change={() => emitLiveUpdate(true)}
                                         >
                                             {#each (descr.options || (key === "anchor" ? [
-                                                { value: 'Day', label: 'Día (Sesión)' },
-                                                { value: 'Week', label: 'Semana' },
-                                                { value: 'Month', label: 'Mes' }
+                                                { value: 'Day', label: $t("settings.daySession") },
+                                                { value: 'Week', label: $t("settings.week") },
+                                                { value: 'Month', label: $t("settings.month") }
                                             ] : [])) as opt}
                                                 {#if typeof opt === 'object' && opt !== null}
                                                     <option value={opt.value}>{opt.label || opt.value}</option>
                                                 {:else}
-                                                    <option value={opt}>{opt === 'Day' ? 'Día (Sesión)' : opt === 'Week' ? 'Semana' : opt === 'Month' ? 'Mes' : opt}</option>
+                                                    <option value={opt}>{opt === 'Day' ? $t("settings.daySession") : opt === 'Week' ? $t("settings.week") : opt === 'Month' ? $t("settings.month") : opt}</option>
                                                 {/if}
                                             {/each}
                                         </select>
@@ -590,7 +597,7 @@
                     <!-- Line Width -->
                     {#if 'lineWidth' in editingProps || propsSchema.lineWidth}
                         <div class="tv-prop-row">
-                            <span class="tv-prop-label">Grosor de línea</span>
+                            <span class="tv-prop-label">{$t("common.lineWidth")}</span>
                             <div class="tv-width-picker">
                                 {#each [1, 2, 3, 4] as w}
                                     <button
@@ -643,7 +650,7 @@
                     <!-- Visual Toggles -->
                     {#if 'showSMA' in editingProps}
                         <div class="tv-prop-row">
-                            <span class="tv-prop-label">Media de volumen (SMA)</span>
+                            <span class="tv-prop-label">{$t("settings.volumeSMA")}</span>
                             <label class="tv-switch-label">
                                 <input
                                     type="checkbox"
@@ -658,7 +665,7 @@
 
                     {#if 'showMid' in editingProps}
                         <div class="tv-prop-row">
-                            <span class="tv-prop-label">Línea media (Base)</span>
+                            <span class="tv-prop-label">{$t("settings.midlineBase")}</span>
                             <label class="tv-switch-label">
                                 <input
                                     type="checkbox"
@@ -673,7 +680,7 @@
 
                     <!-- Precision setting -->
                     <div class="tv-prop-row">
-                        <span class="tv-prop-label">Precisión</span>
+                        <span class="tv-prop-label">{$t("settings.precision")}</span>
                         <select
                             class="tv-select"
                             value={editingSettings.precision ?? (editingProps.prec !== undefined ? editingProps.prec : undefined)}
@@ -684,7 +691,7 @@
                                 emitLiveUpdate();
                             }}
                         >
-                            <option value="">Por defecto</option>
+                            <option value="">{$t("settings.defaultValue")}</option>
                             <option value={0}>0</option>
                             <option value={1}>1</option>
                             <option value={2}>2</option>
@@ -699,7 +706,7 @@
 
                     <!-- Z-Index layer order -->
                     <div class="tv-prop-row">
-                        <span class="tv-prop-label">Capa (z-index)</span>
+                        <span class="tv-prop-label">{$t("settings.layer")}</span>
                         <input
                             type="number"
                             class="tv-input tv-input-num"
@@ -717,7 +724,7 @@
             {:else if activeTab === "visibility"}
                 <div class="tv-visibility-container">
                     <div class="tv-prop-row">
-                        <span class="tv-prop-label">Mostrar en gráfico</span>
+                        <span class="tv-prop-label">{$t("settings.showOnChart")}</span>
                         <label class="tv-switch-label">
                             <input
                                 type="checkbox"
@@ -730,7 +737,7 @@
                     </div>
 
                     <div class="tv-prop-row">
-                        <span class="tv-prop-label">Mostrar en leyenda</span>
+                        <span class="tv-prop-label">{$t("settings.showInLegend")}</span>
                         <label class="tv-switch-label">
                             <input
                                 type="checkbox"
@@ -743,8 +750,8 @@
                     </div>
 
                     <div class="tv-prop-row">
-                        <span class="tv-prop-label">Panel actual</span>
-                        <span class="tv-badge">Panel #{paneId + 1}</span>
+                        <span class="tv-prop-label">{$t("settings.currentPane")}</span>
+                        <span class="tv-badge">{$t("settings.paneN", { n: paneId + 1 })}</span>
                     </div>
                 </div>
 
@@ -752,20 +759,20 @@
                 <div class="tv-code-container">
                     <div class="tv-info-grid">
                         <div class="tv-info-item">
-                            <span class="tv-info-label">Tipo:</span>
+                            <span class="tv-info-label">{$t("settings.type")}</span>
                             <span class="tv-info-val">{scriptType}</span>
                         </div>
                         <div class="tv-info-item">
-                            <span class="tv-info-label">Versión:</span>
+                            <span class="tv-info-label">{$t("settings.version")}</span>
                             <span class="tv-info-val">{scriptInfo?.version || "1.0.0"}</span>
                         </div>
                         <div class="tv-info-item">
-                            <span class="tv-info-label">Autor:</span>
+                            <span class="tv-info-label">{$t("settings.author")}</span>
                             <span class="tv-info-val">{scriptInfo?.author || "NavyJS"}</span>
                         </div>
                     </div>
                     
-                    <div class="tv-code-label">Propiedades actuales (JSON):</div>
+                    <div class="tv-code-label">{$t("settings.currentProps")}</div>
                     <pre class="tv-code-preview">{JSON.stringify(editingProps, null, 2)}</pre>
                 </div>
             {/if}
@@ -775,12 +782,12 @@
         <div class="tv-modal-footer">
             <div class="tv-footer-left">
                 <button class="tv-btn-secondary tv-btn-reset" on:click={resetDefaults}>
-                    ↺ Restablecer
+                    {$t("settings.reset")}
                 </button>
             </div>
             <div class="tv-footer-right">
-                <button class="tv-btn-secondary" on:click={onCancel}>Cancelar</button>
-                <button class="tv-btn-primary" on:click={onAccept}>Aceptar</button>
+                <button class="tv-btn-secondary" on:click={onCancel}>{$t("common.cancel")}</button>
+                <button class="tv-btn-primary" on:click={onAccept}>{$t("common.accept")}</button>
             </div>
         </div>
     </div>

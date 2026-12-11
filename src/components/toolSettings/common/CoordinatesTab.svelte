@@ -1,4 +1,6 @@
 <script>
+    import { t } from "../../../core/i18n.js";
+
     export let p1Price = 0;
     export let p1Bar = 0;
     export let p2Price = 0;
@@ -13,7 +15,7 @@
 
 <div class="tv-coord-container">
     <div class="tv-coord-row">
-        <span class="tv-coord-label">#1 (precio, barra)</span>
+        <span class="tv-coord-label">{$t("coords.point1")}</span>
         <div class="tv-coord-inputs">
             <div class="tv-input-num-wrapper">
                 <input
@@ -36,7 +38,7 @@
 
     {#if hasP2}
         <div class="tv-coord-row">
-            <span class="tv-coord-label">#2 (precio, barra)</span>
+            <span class="tv-coord-label">{$t("coords.point2")}</span>
             <div class="tv-coord-inputs">
                 <div class="tv-input-num-wrapper">
                     <input

@@ -418,4 +418,20 @@ Al cambiar el estilo de cualquier dibujo, esos valores deben reutilizarse en el 
 - La clave es el `type` del `selection-event` (p. ej. `rectangle`, `triangle`, `parallel-channel`, `text`, `price-label`, `long`/`short`, `segment`), **no** siempre `data.type` (RectTool guarda `data.type = 'segment'` pero se selecciona como `rectangle`).
 - `saveLayout()` incluye `chart.toolDefaults` y `loadLayout()` los restaura, por lo que los estilos persisten con el layout guardado.
 
+### Regla 19: Todo texto nuevo de UI pasa por i18n (ES/EN)
+No hardcodear textos visibles nuevos en componentes de herramientas.
+
+- Diccionarios y store en `src/core/i18n.js`: `import { t, lang, setLang } from "../core/i18n.js"` y en Svelte usar `{$t("clave")}`.
+- Agregar la clave en **ambos** idiomas (`es` y `en`). Si falta, cae a español.
+- El botón `ES/EN` vive al final de `DrawingToolbar`; al cambiar idioma emite `chart:update-layout` para repintar el canvas (incluye abreviaturas del eje).
+- Valores grandes del eje: `formatCompact()` es consciente del idioma. Solo abrevia desde **millones**; los miles se muestran completos.
+  - EN: `M`, `B` (10^9), `T` (10^12).
+  - ES: `M`, `mil M` (10^9), `B` (billón = 10^12). No usar `B` para 10^9 ni `T` para 10^12 en español.
+- `NightVision` acepta `language: "es" | "en"` (prop `language`); si es `null` usa el idioma guardado en `localStorage` (`nvjs-lang`) o español.
+- Paneles incluidos: controles de panel, leyenda, escala, ajustes de indicador (`ScriptSettingsModal`) y catálogo (`IndicatorCatalogModal`).
+  - En `ScriptSettingsModal` usar `prop.input.<key>` y `prop.color.<key>`; tienen prioridad sobre `propsSchema[key].title` (que suele venir en inglés).
+  - En `IndicatorCatalogModal` cada entrada tiene `desc` (ES) y `descEn` (EN); agregar `descEn` al crear indicadores nuevos.
+  - Nombres de overlays conocidos se localizan con `localizeOverlayName()` (p. ej. Volume/Volumen).
+
+
 

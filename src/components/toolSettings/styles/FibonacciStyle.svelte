@@ -1,4 +1,6 @@
 <script>
+    import { t } from "../../../core/i18n.js";
+
     export let settings = {};
     export let toolType = "fibonacci";
     export let onUpdate = () => {};
@@ -152,7 +154,7 @@
                         value={lvl.value}
                         on:input={(e) => updateLevel(idx, "value", parseFloat(e.target.value))}
                     />
-                    <div class="tv-wedge-color-btn" title="Color de nivel">
+                    <div class="tv-wedge-color-btn" title={$t("common.levelColor")}>
                         <input
                             type="color"
                             class="tv-wedge-color-native"
@@ -169,8 +171,8 @@
         <!-- Opciones inferiores Cuña -->
         <div class="tv-wedge-bottom">
             <div class="tv-row-space">
-                <span class="tv-label">Utilizar un color</span>
-                <div class="tv-wedge-color-btn tv-wedge-color-btn-sm" title="Aplicar un solo color a todos los niveles">
+                <span class="tv-label">{$t("common.unifiedColor")}</span>
+                <div class="tv-wedge-color-btn tv-wedge-color-btn-sm" title={$t("common.applyUnifiedColor")}>
                     <input
                         type="color"
                         class="tv-wedge-color-native"
@@ -188,7 +190,7 @@
                         checked={settings.showBackground !== false}
                         on:change={(e) => update("showBackground", e.target.checked)}
                     />
-                    <span>Fondo</span>
+                    <span>{$t("common.background")}</span>
                 </label>
                 <div class="tv-slider-box-sm">
                     <input
@@ -214,7 +216,7 @@
                         checked={settings.showLabels !== false}
                         on:change={(e) => update("showLabels", e.target.checked)}
                     />
-                    <span>Niveles</span>
+                    <span>{$t("common.levels")}</span>
                 </label>
             </div>
         </div>
@@ -228,7 +230,7 @@
                     checked={settings.trendLine?.show !== false}
                     on:change={(e) => updateTrendLine("show", e.target.checked)}
                 />
-                <span>Línea de tendencia</span>
+                <span>{$t("common.trendLine")}</span>
             </label>
             <div class="tv-style-group">
                 <input
@@ -250,7 +252,7 @@
         </div>
 
         <div class="tv-row-space">
-            <span class="tv-label">Línea de niveles</span>
+            <span class="tv-label">{$t("common.levelLine")}</span>
             <div class="tv-style-group">
                 <select
                     class="tv-select-sm"
@@ -267,25 +269,25 @@
                     value={settings.lineStyle || "solid"}
                     on:change={(e) => update("lineStyle", e.target.value)}
                 >
-                    <option value="solid">Sólida</option>
-                    <option value="dashed">Discontinua</option>
-                    <option value="dotted">Puntos</option>
+                    <option value="solid">{$t("common.solid")}</option>
+                    <option value="dashed">{$t("common.dashed")}</option>
+                    <option value="dotted">{$t("common.dotted")}</option>
                 </select>
             </div>
         </div>
 
         {#if toolType === "fibonacci" || toolType === "fibo-extension" || !toolType}
             <div class="tv-row-space">
-                <span class="tv-label">Ampliar</span>
+                <span class="tv-label">{$t("common.extend")}</span>
                 <select
                     class="tv-select"
                     value={settings.extend || "none"}
                     on:change={(e) => update("extend", e.target.value)}
                 >
-                    <option value="none">No ampliar</option>
-                    <option value="right">Ampliar a la derecha</option>
-                    <option value="left">Ampliar a la izquierda</option>
-                    <option value="both">Ampliar ambas</option>
+                    <option value="none">{$t("common.extendNone")}</option>
+                    <option value="right">{$t("common.extendRightOpt")}</option>
+                    <option value="left">{$t("common.extendLeftOpt")}</option>
+                    <option value="both">{$t("common.extendBoth")}</option>
                 </select>
             </div>
         {/if}
@@ -297,7 +299,18 @@
                     checked={settings.showLabels !== false}
                     on:change={(e) => update("showLabels", e.target.checked)}
                 />
-                <span>Etiquetas / Valores</span>
+                <span>{$t("common.labelsValues")}</span>
+            </label>
+        </div>
+
+        <div class="tv-row-space">
+            <label class="tv-checkbox-inline">
+                <input
+                    type="checkbox"
+                    checked={settings.showPriceLabel === true}
+                    on:change={(e) => update("showPriceLabel", e.target.checked)}
+                />
+                <span>{$t("style.priceLabel")}</span>
             </label>
         </div>
 
@@ -309,7 +322,7 @@
                         checked={settings.showPrices !== false}
                         on:change={(e) => update("showPrices", e.target.checked)}
                     />
-                    <span>Precios</span>
+                    <span>{$t("common.prices")}</span>
                 </label>
             </div>
         {/if}
@@ -378,7 +391,7 @@
                         checked={settings.showBackground !== false}
                         on:change={(e) => update("showBackground", e.target.checked)}
                     />
-                    <span>Fondo entre niveles</span>
+                    <span>{$t("style.backgroundBetween")}</span>
                 </label>
                 <div class="tv-slider-box-sm">
                     <input

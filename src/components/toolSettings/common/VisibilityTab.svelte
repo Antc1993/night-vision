@@ -1,19 +1,21 @@
 <script>
+    import { t } from "../../../core/i18n.js";
+
     export let onUpdate = () => {};
 </script>
 
 <div class="tv-visibility-container">
     <label class="tv-checkbox-row">
         <input type="checkbox" checked on:change={() => onUpdate()} />
-        <span>Minutos (1m - 59m)</span>
+        <span>{$t("visibility.minutes")}</span>
     </label>
     <label class="tv-checkbox-row">
         <input type="checkbox" checked on:change={() => onUpdate()} />
-        <span>Horas (1h - 24h)</span>
+        <span>{$t("visibility.hours")}</span>
     </label>
     <label class="tv-checkbox-row">
         <input type="checkbox" checked on:change={() => onUpdate()} />
-        <span>Días (1D - 1M)</span>
+        <span>{$t("visibility.days")}</span>
     </label>
 </div>
 

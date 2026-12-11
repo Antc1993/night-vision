@@ -1,4 +1,6 @@
 <script>
+    import { t } from "../../../core/i18n.js";
+
     export let settings = {};
     export let onUpdate = () => {};
 
@@ -32,7 +34,7 @@
 
 <div class="tv-style-container">
     <div class="tv-field-row">
-        <label for="nvjs-pf-color">Color de línea</label>
+        <label for="nvjs-pf-color">{$t("common.lineColor")}</label>
         <input
             id="nvjs-pf-color"
             type="color"
@@ -43,7 +45,7 @@
     </div>
 
     <div class="tv-field-row">
-        <label for="nvjs-pf-width">Grosor de línea</label>
+        <label for="nvjs-pf-width">{$t("common.lineWidth")}</label>
         <div class="tv-slider-box">
             <input
                 id="nvjs-pf-width"
@@ -60,17 +62,28 @@
     </div>
 
     <div class="tv-field-row">
-        <label for="nvjs-pf-style">Estilo de línea</label>
+        <label for="nvjs-pf-style">{$t("common.lineStyle")}</label>
         <select
             id="nvjs-pf-style"
             class="tv-select"
             value={settings.lineStyle || "solid"}
             on:change={(e) => update("lineStyle", e.target.value)}
         >
-            <option value="solid">Sólida</option>
-            <option value="dashed">Discontinua</option>
-            <option value="dotted">Puntos</option>
+            <option value="solid">{$t("common.solid")}</option>
+            <option value="dashed">{$t("common.dashed")}</option>
+            <option value="dotted">{$t("common.dotted")}</option>
         </select>
+    </div>
+
+    <div class="tv-field-row">
+        <label class="tv-checkbox-inline">
+            <input
+                type="checkbox"
+                checked={settings.showPriceLabel === true}
+                on:change={(e) => update("showPriceLabel", e.target.checked)}
+            />
+            <span>{$t("style.priceLabel")}</span>
+        </label>
     </div>
 
     <div class="tv-divider"></div>
@@ -82,13 +95,13 @@
                 checked={settings.showBackground === true}
                 on:change={(e) => update("showBackground", e.target.checked)}
             />
-            <span>Fondo entre niveles</span>
+            <span>{$t("style.backgroundBetween")}</span>
         </label>
     </div>
 
     {#if settings.showBackground === true}
         <div class="tv-field-row">
-            <label for="nvjs-pf-opacity">Opacidad de fondo</label>
+            <label for="nvjs-pf-opacity">{$t("common.backgroundOpacity")}</label>
             <div class="tv-slider-box">
                 <input
                     id="nvjs-pf-opacity"
@@ -118,13 +131,13 @@
                 checked={settings.extendLeft === true}
                 on:change={(e) => update("extendLeft", e.target.checked)}
             />
-            <span>Extender hacia atrás</span>
+            <span>{$t("common.extendBack")}</span>
         </label>
     </div>
 
     <div class="tv-divider"></div>
 
-    <div class="tv-levels-title">Niveles (desde la mediana)</div>
+    <div class="tv-levels-title">{$t("style.levelsFromMedian")}</div>
     <div class="tv-levels-list">
         {#each settings.levels as lvl, idx}
             <div class="tv-level-row">

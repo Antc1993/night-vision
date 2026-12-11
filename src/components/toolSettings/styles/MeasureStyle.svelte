@@ -1,4 +1,6 @@
 <script>
+    import { t } from "../../../core/i18n.js";
+
     export let settings = {};
     export let onUpdate = () => {};
 
@@ -15,7 +17,7 @@
 
 <div class="tv-style-container">
     <div class="tv-field-row">
-        <label for="nvjs-measure-up-color">Color al alza (positivo)</label>
+        <label for="nvjs-measure-up-color">{$t("style.upColor")}</label>
         <input
             id="nvjs-measure-up-color"
             type="color"
@@ -26,7 +28,7 @@
     </div>
 
     <div class="tv-field-row">
-        <label for="nvjs-measure-down-color">Color a la baja (negativo)</label>
+        <label for="nvjs-measure-down-color">{$t("style.downColor")}</label>
         <input
             id="nvjs-measure-down-color"
             type="color"
@@ -37,7 +39,7 @@
     </div>
 
     <div class="tv-field-row">
-        <label for="nvjs-measure-width">Grosor de borde</label>
+        <label for="nvjs-measure-width">{$t("style.borderWidth")}</label>
         <div class="tv-slider-box">
             <input
                 id="nvjs-measure-width"
@@ -54,7 +56,7 @@
     </div>
 
     <div class="tv-field-row">
-        <label for="nvjs-measure-opacity">Opacidad de fondo</label>
+        <label for="nvjs-measure-opacity">{$t("common.backgroundOpacity")}</label>
         <div class="tv-slider-box">
             <input
                 id="nvjs-measure-opacity"

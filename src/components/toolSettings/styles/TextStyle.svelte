@@ -1,4 +1,6 @@
 <script>
+    import { t } from "../../../core/i18n.js";
+
     export let settings = {};
     export let onUpdate = () => {};
 
@@ -10,7 +12,7 @@
 
 <div class="tv-style-container">
     <div class="tv-field-row">
-        <label for="nvjs-text-color">Color del texto</label>
+        <label for="nvjs-text-color">{$t("common.textColor")}</label>
         <input
             id="nvjs-text-color"
             type="color"
@@ -24,7 +26,7 @@
     </div>
 
     <div class="tv-field-row">
-        <label for="nvjs-text-size">Tamaño de fuente</label>
+        <label for="nvjs-text-size">{$t("common.fontSize")}</label>
         <div class="tv-slider-box">
             <input
                 id="nvjs-text-size"
@@ -41,7 +43,7 @@
     </div>
 
     <div class="tv-field-row">
-        <label for="nvjs-text-font-options">Estilo de fuente</label>
+        <label for="nvjs-text-font-options">{$t("common.fontStyle")}</label>
         <div class="tv-btn-group" id="nvjs-text-font-options">
             <button
                 type="button"
@@ -63,7 +65,7 @@
     </div>
 
     <div class="tv-field-row">
-        <label for="nvjs-text-bg-toggle">Fondo</label>
+        <label for="nvjs-text-bg-toggle">{$t("common.background")}</label>
         <div class="tv-check-row">
             <input
                 id="nvjs-text-bg-toggle"

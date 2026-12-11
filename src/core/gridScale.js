@@ -10,6 +10,7 @@ import math from '../stuff/math.js'
 import logScale from './logScale.js'
 import MetaHub from '../core/metaHub.js'
 import ScriptHub from '../core/scripts.js'
+import { formatCompact } from './i18n.js'
 
 const { $SCALES } = Const
 const MAX_INT = Number.MAX_SAFE_INTEGER
@@ -57,10 +58,11 @@ export default function Scale(id, src, specs) {
             self.sb = props.config.SBMIN
             return
         }
-        let lens = []
-        lens.push(self.$hi.toFixed(self.prec).length)
-        lens.push(self.$lo.toFixed(self.prec).length)
-        let str = '0'.repeat(Math.max(...lens)) + '    '
+        let hiStr = formatCompact(self.$hi, self.prec)
+        let loStr = formatCompact(self.$lo, self.prec)
+        // Measure the actual abbreviated labels (the sidebar draws
+        // formatCompact values, not the full numbers)
+        let str = (hiStr.length >= loStr.length ? hiStr : loStr) + '    '
         self.sb = ctx.measureText(str).width
         self.sb = Math.max(Math.floor(self.sb), props.config.SBMIN)
         self.sb = Math.min(self.sb, props.config.SBMAX)

@@ -5,6 +5,7 @@
     import Events from "../core/events.js";
     import DataHub from "../core/dataHub.js";
     import LegendLine from "./LegendLine.svelte";
+    import { t } from "../core/i18n.js";
 
     export let id; // Legend/pane id
     export let props; // General props
@@ -77,8 +78,8 @@
                     class="nvjs-legend-collapse-btn"
                     on:click={toggleCollapse}
                     title={collapsed
-                        ? `Mostrar indicadores (${hiddenCount})`
-                        : "Ocultar indicadores"}
+                        ? $t("panel.showIndicatorsN", { n: hiddenCount })
+                        : $t("panel.hideIndicators")}
                 >
                     {#if collapsed}
                         <svg
@@ -126,8 +127,8 @@
                     class="nvjs-legend-collapse-btn"
                     on:click={toggleCollapse}
                     title={collapsed
-                        ? `Mostrar indicadores (${hiddenCount})`
-                        : "Ocultar indicadores"}
+                        ? $t("panel.showIndicatorsN", { n: hiddenCount })
+                        : $t("panel.hideIndicators")}
                 >
                     {#if collapsed}
                         <svg

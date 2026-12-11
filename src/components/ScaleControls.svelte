@@ -2,6 +2,7 @@
     import { onDestroy } from 'svelte'
     import Events from '../core/events.js'
     import DataHub from '../core/dataHub.js'
+    import { t } from '../core/i18n.js'
 
     export let id = 0 // Pane/grid id
     export let props = {}
@@ -80,7 +81,7 @@
         type="button"
         class="scale-mode-btn {isAuto ? 'active' : ''}"
         on:click={toggleAuto}
-        title="Escala Automática (A)"
+        title={$t("panel.autoScale")}
     >
         A
     </button>
@@ -88,7 +89,7 @@
         type="button"
         class="scale-mode-btn {isLog ? 'active' : ''}"
         on:click={toggleLog}
-        title="Escala Logarítmica (L)"
+        title={$t("panel.logScale")}
     >
         L
     </button>

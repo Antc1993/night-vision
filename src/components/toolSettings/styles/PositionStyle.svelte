@@ -1,4 +1,6 @@
 <script>
+    import { t } from "../../../core/i18n.js";
+
     export let settings = {};
     export let onUpdate = () => {};
 
@@ -10,7 +12,7 @@
 
 <div class="tv-style-container">
     <div class="tv-field-row">
-        <label for="nvjs-pos-profit-color">Zona de Beneficio / Objetivo</label>
+        <label for="nvjs-pos-profit-color">{$t("style.profitZone")}</label>
         <div class="tv-color-row">
             <input
                 id="nvjs-pos-profit-color"
@@ -26,7 +28,7 @@
     </div>
 
     <div class="tv-field-row">
-        <label for="nvjs-pos-loss-color">Zona de Pérdida / Stop Loss</label>
+        <label for="nvjs-pos-loss-color">{$t("style.lossZone")}</label>
         <div class="tv-color-row">
             <input
                 id="nvjs-pos-loss-color"
@@ -42,7 +44,7 @@
     </div>
 
     <div class="tv-field-row">
-        <label for="nvjs-pos-line-color">Línea de Entrada</label>
+        <label for="nvjs-pos-line-color">{$t("style.entryLine")}</label>
         <input
             id="nvjs-pos-line-color"
             type="color"

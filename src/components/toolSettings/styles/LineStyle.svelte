@@ -1,4 +1,6 @@
 <script>
+    import { t } from "../../../core/i18n.js";
+
     export let settings = {};
     export let onUpdate = () => {};
 
@@ -10,7 +12,7 @@
 
 <div class="tv-style-container">
     <div class="tv-field-row">
-        <label for="nvjs-line-color">Color de línea</label>
+        <label for="nvjs-line-color">{$t("common.lineColor")}</label>
         <input
             id="nvjs-line-color"
             type="color"
@@ -21,7 +23,7 @@
     </div>
 
     <div class="tv-field-row">
-        <label for="nvjs-line-width">Grosor de línea</label>
+        <label for="nvjs-line-width">{$t("common.lineWidth")}</label>
         <div class="tv-slider-box">
             <input
                 id="nvjs-line-width"
@@ -38,17 +40,28 @@
     </div>
     
     <div class="tv-field-row">
-        <label for="nvjs-line-style">Estilo de línea</label>
+        <label for="nvjs-line-style">{$t("common.lineStyle")}</label>
         <select
             id="nvjs-line-style"
             class="tv-select"
             value={settings.lineStyle || "solid"}
             on:change={(e) => update("lineStyle", e.target.value)}
         >
-            <option value="solid">Sólida</option>
-            <option value="dashed">Discontinua</option>
-            <option value="dotted">Puntos</option>
+            <option value="solid">{$t("common.solid")}</option>
+            <option value="dashed">{$t("common.dashed")}</option>
+            <option value="dotted">{$t("common.dotted")}</option>
         </select>
+    </div>
+
+    <div class="tv-field-row">
+        <label class="tv-checkbox-inline">
+            <input
+                type="checkbox"
+                checked={settings.showPriceLabel === true}
+                on:change={(e) => update("showPriceLabel", e.target.checked)}
+            />
+            <span>{$t("style.priceLabel")}</span>
+        </label>
     </div>
 </div>
 
@@ -66,6 +79,20 @@
         gap: 12px;
         font-size: 13px;
         color: #d1d4dc;
+    }
+
+    .tv-checkbox-inline {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+        font-size: 13px;
+        color: #d1d4dc;
+    }
+
+    .tv-checkbox-inline input {
+        accent-color: #2962ff;
+        cursor: pointer;
     }
 
     .tv-color-swatch {

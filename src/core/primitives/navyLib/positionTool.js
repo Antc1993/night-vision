@@ -2,6 +2,8 @@
 // Interactive Long and Short Position Tool (TradingView Style)
 
 import Math2 from '../../../stuff/math.js'
+import { get } from 'svelte/store'
+import { translate, lang } from '../../i18n.js'
 
 export default class PositionTool {
 
@@ -156,9 +158,10 @@ export default class PositionTool {
             const targetBadgeY = isLong ? yT - 22 : yT + 22
             const stopBadgeY = isLong ? yS + 22 : yS - 22
 
-            const targetText = `Objetivo: ${targetPrice.toFixed(2)} (+${targetDiff.toFixed(2)} / +${targetPct.toFixed(2)}%)`
+            const L = (key) => translate(get(lang), key)
+            const targetText = `${L("position.target")}: ${targetPrice.toFixed(2)} (+${targetDiff.toFixed(2)} / +${targetPct.toFixed(2)}%)`
             const stopText = `Stop: ${stopPrice.toFixed(2)} (-${stopDiff.toFixed(2)} / -${stopPct.toFixed(2)}%)`
-            const centerText = `Apertura: ${entryPrice.toFixed(2)} | Ratio R/B: ${rr}`
+            const centerText = `${L("position.open")}: ${entryPrice.toFixed(2)} | ${L("position.ratio")}: ${rr}`
 
             this.drawBadge(ctx, targetText, cx, targetBadgeY, profitColor)
             this.drawCenterBadge(ctx, centerText, cx, yE, isLong ? profitColor : lossColor)

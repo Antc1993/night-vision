@@ -3,6 +3,7 @@
 <script>
     import Chart from "./components/Chart.svelte";
     import Const from "./stuff/constants.js";
+    import { setLang } from "./core/i18n.js";
 
     let chart; // Chart reference
 
@@ -40,10 +41,14 @@
     // Timezone (Shift from UTC, hours)
     export let timezone = 0;
 
+    // UI language ("es" | "en"). null = use saved language or Spanish.
+    export let language = null;
+
     // Dummy prop stubs
     export let data = {};
     export let autoResize = false;
 
+    $: if (language) setLang(language);
     $: configMerge = Object.assign(Const.ChartConfig, config);
     $: isMobile = width < 768;
     $: showToolbar = toolbar && !isMobile;

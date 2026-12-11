@@ -1,6 +1,8 @@
 // Interactive Measure / Price & Date Range Tool
 // Displays price difference, percentage, bars count, time duration and volume
 import Math2 from '../../../stuff/math.js'
+import { get } from 'svelte/store'
+import { translate, formatCompact, lang } from '../../i18n.js'
 
 export default class Measure {
 
@@ -123,10 +125,7 @@ export default class Measure {
 
     formatVol(vol) {
         if (vol == null || isNaN(vol)) return '0'
-        if (vol >= 1e9) return (vol / 1e9).toFixed(2) + ' B'
-        if (vol >= 1e6) return (vol / 1e6).toFixed(2) + ' M'
-        if (vol >= 1e3) return (vol / 1e3).toFixed(2) + ' K'
-        return vol.toFixed(2)
+        return formatCompact(vol, 2)
     }
 
     drawArrowHead(ctx, fromX, fromY, toX, toY, headLength = 7) {
@@ -272,7 +271,7 @@ export default class Measure {
         const formattedPercent = (diffPercent > 0 ? '+' : '') + diffPercent.toFixed(2) + '%'
 
         const line1 = `${sign}${diffPrice.toLocaleString(undefined, { minimumFractionDigits: prec, maximumFractionDigits: prec })} (${formattedPercent})`
-        const line2 = `${displayBars} barras, ${displayDuration}`
+        const line2 = `${displayBars} ${translate(get(lang), "measure.bars")}, ${displayDuration}`
         const line3 = totalVol > 0 ? `Vol. ${this.formatVol(totalVol)}` : null
 
         // 5. Draw Information Badge

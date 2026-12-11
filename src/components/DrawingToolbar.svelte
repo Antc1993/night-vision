@@ -2,6 +2,7 @@
     import { onMount, onDestroy } from "svelte";
     import Events from "../core/events.js";
     import DataHub from "../core/dataHub.js";
+    import { t, lang, toggleLang } from "../core/i18n.js";
 
     export let props = {};
     export let layout = {};
@@ -11,6 +12,8 @@
     let activeTool = "";
     let openFlyout = null; // null | 'line' | 'trash'
     let isCollapsed = false; // For mobile toggle
+    let flyoutTop = 0;
+    let flyoutLeft = 48;
 
     events.on("scroll-lock", (locked) => {
         if (!locked) {
@@ -117,7 +120,15 @@
 
     function toggleFlyout(name, e) {
         e.stopPropagation();
-        openFlyout = openFlyout === name ? null : name;
+        const next = openFlyout === name ? null : name;
+        if (next) {
+            // Flyouts use fixed positioning so they escape the toolbar scroll
+            const anchor = e.currentTarget.parentElement || e.currentTarget;
+            const r = anchor.getBoundingClientRect();
+            flyoutTop = Math.max(6, r.top);
+            flyoutLeft = r.right + 4;
+        }
+        openFlyout = next;
     }
 
     function selectLineGroup() {
@@ -159,18 +170,25 @@
     function closeFlyouts() {
         openFlyout = null;
     }
+
+    function changeLang() {
+        toggleLang();
+        // Repaint the canvas so axis units switch locale too
+        events.emit("chart:update-layout");
+    }
 </script>
 
 <svelte:window on:click={closeFlyouts} />
 
-<aside class="nvjs-drawing-toolbar">
+<aside class="nvjs-drawing-toolbar" style="--nvjs-flyout-top: {flyoutTop}px; --nvjs-flyout-left: {flyoutLeft}px;">
+    <div class="nvjs-tb-scroll">
     <!-- 1. Cursor / Crosshair -->
     <div class="nvjs-tb-item-wrapper">
         <button
             class="nvjs-tb-btn"
             class:active={activeTool === "cursor" || activeTool === "crosshair" || !activeTool}
             on:click={() => selectTool("cursor", "crosshair")}
-            title="Cruce / Puntero"
+            title={$t("tool.crosshair")}
         >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <line x1="12" y1="2" x2="12" y2="22"></line>
@@ -185,7 +203,7 @@
             class="nvjs-tb-btn"
             class:active={activeTool === "segment" || activeTool === "horizontal" || activeTool === "vertical" || activeTool === "ray" || activeTool === "parallel-channel" || activeTool === "flat-channel" || activeTool === "disjoint-channel" || activeTool === "pitchfork"}
             on:click={selectLineGroup}
-            title={activeTool === "parallel-channel" ? "Canal paralelo" : activeTool === "flat-channel" ? "Techo/suelo plano" : activeTool === "disjoint-channel" ? "Canal disjunto" : activeTool === "pitchfork" ? "Pitchfork de Andrews" : "Líneas de tendencia"}
+            title={activeTool === "parallel-channel" ? $t("tool.parallelChannel") : activeTool === "flat-channel" ? $t("tool.flatChannel") : activeTool === "disjoint-channel" ? $t("tool.disjointChannel") : activeTool === "pitchfork" ? $t("tool.pitchfork") : $t("tool.trendLines")}
         >
             {#if activeTool === "parallel-channel"}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -224,7 +242,7 @@
             class="nvjs-tb-arrow-btn"
             class:active={openFlyout === "line"}
             on:click={(e) => toggleFlyout("line", e)}
-            title="Más opciones de línea"
+            title={$t("tool.moreLineOptions")}
         >
             <svg width="7" height="7" viewBox="0 0 24 24" fill="currentColor">
                 <polygon points="0,0 24,12 0,24"></polygon>
@@ -245,7 +263,7 @@
                             <circle cx="20" cy="4" r="2.5" fill="currentColor"></circle>
                         </svg>
                     </span>
-                    <span>Línea de tendencia</span>
+                    <span>{$t("tool.segment")}</span>
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
@@ -258,7 +276,7 @@
                             <circle cx="12" cy="12" r="2.5" fill="currentColor"></circle>
                         </svg>
                     </span>
-                    <span>Línea horizontal</span>
+                    <span>{$t("tool.horizontal")}</span>
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
@@ -271,7 +289,7 @@
                             <circle cx="12" cy="12" r="2.5" fill="currentColor"></circle>
                         </svg>
                     </span>
-                    <span>Línea vertical</span>
+                    <span>{$t("tool.vertical")}</span>
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
@@ -285,7 +303,7 @@
                             <polyline points="14,4 20,4 20,10"></polyline>
                         </svg>
                     </span>
-                    <span>Línea Semirrecta / Rayo</span>
+                    <span>{$t("tool.ray")}</span>
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
@@ -300,7 +318,7 @@
                             <circle cx="16" cy="9.3" r="1.6" fill="currentColor"></circle>
                         </svg>
                     </span>
-                    <span>Canal paralelo</span>
+                    <span>{$t("tool.parallelChannel")}</span>
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
@@ -315,7 +333,7 @@
                             <circle cx="16" cy="15" r="1.6" fill="currentColor"></circle>
                         </svg>
                     </span>
-                    <span>Techo/suelo plano</span>
+                    <span>{$t("tool.flatChannel")}</span>
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
@@ -328,7 +346,7 @@
                             <line x1="11" y1="21" x2="21" y2="15"></line>
                         </svg>
                     </span>
-                    <span>Canal disjunto</span>
+                    <span>{$t("tool.disjointChannel")}</span>
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
@@ -342,7 +360,7 @@
                             <line x1="3" y1="21" x2="22" y2="21"></line>
                         </svg>
                     </span>
-                    <span>Pitchfork de Andrews</span>
+                    <span>{$t("tool.pitchfork")}</span>
                 </button>
             </div>
         {/if}
@@ -354,7 +372,7 @@
             class="nvjs-tb-btn"
             class:active={["fibonacci", "fibo-circle", "fibo-wedge", "fibo-extension"].includes(activeTool)}
             on:click={() => selectTool(["fibo-circle", "fibo-wedge", "fibo-extension"].includes(activeTool) ? activeTool : "fibonacci", "nada")}
-            title={activeTool === "fibo-circle" ? "Círculo de Fibonacci" : activeTool === "fibo-wedge" ? "Cuña de Fibonacci" : activeTool === "fibo-extension" ? "Extensión de Fibonacci" : "Retroceso de Fibonacci"}
+            title={activeTool === "fibo-circle" ? $t("tool.fibCircle") : activeTool === "fibo-wedge" ? $t("tool.fibWedge") : activeTool === "fibo-extension" ? $t("tool.fibExtension") : $t("tool.fibRetracement")}
         >
             {#if activeTool === "fibo-circle"}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -392,7 +410,7 @@
             class="nvjs-tb-arrow-btn"
             class:active={openFlyout === "fibo-group"}
             on:click={(e) => toggleFlyout("fibo-group", e)}
-            title="Herramientas de Fibonacci"
+            title={$t("tool.fibTools")}
         >
             <svg width="7" height="7" viewBox="0 0 24 24" fill="currentColor">
                 <polygon points="0,0 24,12 0,24"></polygon>
@@ -415,7 +433,7 @@
                             <line x1="5" y1="20" x2="19" y2="5" stroke-dasharray="2 2"></line>
                         </svg>
                     </span>
-                    <span>Retroceso de Fibonacci</span>
+                    <span>{$t("tool.fibRetracement")}</span>
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
@@ -430,7 +448,7 @@
                             <line x1="12" y1="12" x2="21" y2="12" stroke-dasharray="2 1.5"></line>
                         </svg>
                     </span>
-                    <span>Círculo de Fibonacci</span>
+                    <span>{$t("tool.fibCircle")}</span>
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
@@ -446,7 +464,7 @@
                             <circle cx="4" cy="20" r="1.5" fill="currentColor"></circle>
                         </svg>
                     </span>
-                    <span>Cuña de Fibonacci</span>
+                    <span>{$t("tool.fibWedge")}</span>
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
@@ -461,7 +479,7 @@
                             <line x1="14" y1="20" x2="22" y2="20"></line>
                         </svg>
                     </span>
-                    <span>Extensión de Fibonacci</span>
+                    <span>{$t("tool.fibExtension")}</span>
                 </button>
             </div>
         {/if}
@@ -473,7 +491,7 @@
             class="nvjs-tb-btn"
             class:active={["rectangle", "circle", "ellipse", "arc", "triangle"].includes(activeTool)}
             on:click={() => selectTool(["circle", "ellipse", "arc", "triangle"].includes(activeTool) ? activeTool : "rectangle", "nada")}
-            title="Figuras geométricas"
+            title={$t("tool.shapes")}
         >
             {#if activeTool === "triangle"}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -504,7 +522,7 @@
             class="nvjs-tb-arrow-btn"
             class:active={openFlyout === "shapes"}
             on:click={(e) => toggleFlyout("shapes", e)}
-            title="Más figuras geométricas"
+            title={$t("tool.moreShapes")}
         >
             <svg width="7" height="7" viewBox="0 0 24 24" fill="currentColor">
                 <polygon points="0,0 24,12 0,24"></polygon>
@@ -523,7 +541,7 @@
                             <rect x="3" y="5" width="18" height="14" rx="2"></rect>
                         </svg>
                     </span>
-                    <span>Rectángulo</span>
+                    <span>{$t("tool.rectangle")}</span>
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
@@ -535,7 +553,7 @@
                             <circle cx="12" cy="12" r="8"></circle>
                         </svg>
                     </span>
-                    <span>Círculo</span>
+                    <span>{$t("tool.circle")}</span>
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
@@ -547,7 +565,7 @@
                             <ellipse cx="12" cy="12" rx="9" ry="5"></ellipse>
                         </svg>
                     </span>
-                    <span>Elipse</span>
+                    <span>{$t("tool.ellipse")}</span>
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
@@ -562,7 +580,7 @@
                             <circle cx="20" cy="17" r="1.5" fill="currentColor"></circle>
                         </svg>
                     </span>
-                    <span>Arco (3 puntos)</span>
+                    <span>{$t("tool.arc")}</span>
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
@@ -574,7 +592,7 @@
                             <polygon points="12,4 21,20 3,20"></polygon>
                         </svg>
                     </span>
-                    <span>Triángulo (3 puntos)</span>
+                    <span>{$t("tool.triangle")}</span>
                 </button>
             </div>
         {/if}
@@ -586,7 +604,7 @@
             class="nvjs-tb-btn"
             class:active={activeTool.startsWith("elliott-")}
             on:click={() => selectTool(activeTool.startsWith("elliott-") ? activeTool : "elliott-impulse", "nada")}
-            title={activeTool === "elliott-correction" ? "Corrección de Elliott (ABC)" : activeTool === "elliott-triangle" ? "Triángulo de Elliott (ABCDE)" : activeTool === "elliott-double" ? "Doble combinación (WXY)" : activeTool === "elliott-triple" ? "Triple combinación (WXYXZ)" : activeTool === "elliott-impulse" ? "Impulso de Elliott (12345)" : "Ondas de Elliott"}
+            title={activeTool === "elliott-correction" ? $t("tool.elliottCorrection") : activeTool === "elliott-triangle" ? $t("tool.elliottTriangle") : activeTool === "elliott-double" ? $t("tool.elliottDouble") : activeTool === "elliott-triple" ? $t("tool.elliottTriple") : activeTool === "elliott-impulse" ? $t("tool.elliottImpulse") : $t("tool.elliott")}
         >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                 <polyline points="3,18 7,7 11,14 16,4 21,11"></polyline>
@@ -599,7 +617,7 @@
             class="nvjs-tb-arrow-btn"
             class:active={openFlyout === "elliott-group"}
             on:click={(e) => toggleFlyout("elliott-group", e)}
-            title="Ondas de Elliott"
+            title={$t("tool.elliott")}
         >
             <svg width="7" height="7" viewBox="0 0 24 24" fill="currentColor">
                 <polygon points="0,0 24,12 0,24"></polygon>
@@ -618,7 +636,7 @@
                             <polyline points="3,18 7,7 11,14 16,4 21,11"></polyline>
                         </svg>
                     </span>
-                    <span>Impulso (1·2·3·4·5)</span>
+                    <span>{$t("tool.elliottImpulseShort")}</span>
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
@@ -630,7 +648,7 @@
                             <polyline points="3,8 9,17 15,9 21,16"></polyline>
                         </svg>
                     </span>
-                    <span>Corrección (A·B·C)</span>
+                    <span>{$t("tool.elliottCorrectionShort")}</span>
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
@@ -642,7 +660,7 @@
                             <polyline points="3,16 8,7 13,15 17,8 21,14"></polyline>
                         </svg>
                     </span>
-                    <span>Triángulo (A·B·C·D·E)</span>
+                    <span>{$t("tool.elliottTriangleShort")}</span>
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
@@ -654,7 +672,7 @@
                             <polyline points="3,7 8,16 13,8 21,17"></polyline>
                         </svg>
                     </span>
-                    <span>Doble combinación (W·X·Y)</span>
+                    <span>{$t("tool.elliottDoubleShort")}</span>
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
@@ -666,7 +684,7 @@
                             <polyline points="2,7 6,15 10,8 14,16 18,8 22,15"></polyline>
                         </svg>
                     </span>
-                    <span>Triple combinación (W·X·Y·X·Z)</span>
+                    <span>{$t("tool.elliottTripleShort")}</span>
                 </button>
             </div>
         {/if}
@@ -678,7 +696,7 @@
             class="nvjs-tb-btn"
             class:active={activeTool.startsWith("gann-")}
             on:click={() => selectTool(activeTool.startsWith("gann-") ? activeTool : "gann-fan", "nada")}
-            title={activeTool === "gann-box" ? "Caja de Gann" : activeTool === "gann-square" ? "Cuadrícula de Gann" : activeTool === "gann-square-free" ? "Cuadrado de Gann" : activeTool === "gann-square-fixed" ? "Cuadrado de Gann fijo" : activeTool === "gann-fan" ? "Abanico de Gann" : "Herramientas de Gann"}
+            title={activeTool === "gann-box" ? $t("tool.gannBox") : activeTool === "gann-square" ? $t("tool.gannGrid") : activeTool === "gann-square-free" ? $t("tool.gannSquare") : activeTool === "gann-square-fixed" ? $t("tool.gannSquareFixed") : activeTool === "gann-fan" ? $t("tool.gannFan") : $t("tool.gann")}
         >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                 <line x1="3" y1="21" x2="22" y2="13"></line>
@@ -690,7 +708,7 @@
             class="nvjs-tb-arrow-btn"
             class:active={openFlyout === "gann-group"}
             on:click={(e) => toggleFlyout("gann-group", e)}
-            title="Herramientas de Gann"
+            title={$t("tool.gann")}
         >
             <svg width="7" height="7" viewBox="0 0 24 24" fill="currentColor">
                 <polygon points="0,0 24,12 0,24"></polygon>
@@ -711,7 +729,7 @@
                             <line x1="3" y1="21" x2="18" y2="2"></line>
                         </svg>
                     </span>
-                    <span>Abanico de Gann</span>
+                    <span>{$t("tool.gannFan")}</span>
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
@@ -725,7 +743,7 @@
                             <line x1="12" y1="4" x2="12" y2="20"></line>
                         </svg>
                     </span>
-                    <span>Cuadrícula de Gann</span>
+                    <span>{$t("tool.gannGrid")}</span>
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
@@ -739,7 +757,7 @@
                             <path d="M3 20 A 18 16 0 0 0 15 4"></path>
                         </svg>
                     </span>
-                    <span>Cuadrado de Gann</span>
+                    <span>{$t("tool.gannSquare")}</span>
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
@@ -752,7 +770,7 @@
                             <line x1="4" y1="4" x2="20" y2="20"></line>
                         </svg>
                     </span>
-                    <span>Cuadrado de Gann fijo</span>
+                    <span>{$t("tool.gannSquareFixed")}</span>
                 </button>
             </div>
         {/if}
@@ -764,7 +782,7 @@
             class="nvjs-tb-btn"
             class:active={activeTool === "path"}
             on:click={() => selectTool("path", "nada")}
-            title="Polilínea / Trayectoria (Doble clic o Enter para finalizar)"
+            title={$t("tool.path")}
         >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="4,19 8,8 14,14 20,4"></polyline>
@@ -783,7 +801,7 @@
             class="nvjs-tb-btn"
             class:active={activeTool === "text" || activeTool === "price-label"}
             on:click={() => selectTool(activeTool === "price-label" ? "price-label" : "text", "nada")}
-            title={activeTool === "price-label" ? "Etiqueta de precio" : "Texto / Anotación"}
+            title={activeTool === "price-label" ? $t("tool.priceLabel") : $t("tool.text")}
         >
             {#if activeTool === "price-label"}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -799,7 +817,7 @@
             class="nvjs-tb-arrow-btn"
             class:active={openFlyout === "text-group"}
             on:click={(e) => toggleFlyout("text-group", e)}
-            title="Opciones de texto y etiquetas"
+            title={$t("tool.textOptions")}
         >
             <svg width="7" height="7" viewBox="0 0 24 24" fill="currentColor">
                 <polygon points="0,0 24,12 0,24"></polygon>
@@ -816,7 +834,7 @@
                     <span class="nvjs-flyout-icon">
                         <span style="font-size: 14px; font-weight: 700; font-family: sans-serif;">T</span>
                     </span>
-                    <span>Texto</span>
+                    <span>{$t("tool.textShort")}</span>
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
@@ -830,7 +848,7 @@
                             <line x1="8" y1="13" x2="13" y2="13"></line>
                         </svg>
                     </span>
-                    <span>Etiqueta de precio</span>
+                    <span>{$t("tool.priceLabel")}</span>
                 </button>
             </div>
         {/if}
@@ -842,7 +860,7 @@
             class="nvjs-tb-btn"
             class:active={activeTool === "long" || activeTool === "short"}
             on:click={() => selectTool(activeTool === "short" ? "short" : "long", activeTool === "short" ? "short" : "long")}
-            title={activeTool === "short" ? "Posición corta" : "Posición larga"}
+            title={activeTool === "short" ? $t("tool.short") : $t("tool.long")}
         >
             {#if activeTool === "short"}
                 <!-- Posición Corta: Stop Loss arriba (rojo) / Take Profit abajo (verde) con flecha bajista -->
@@ -868,7 +886,7 @@
             class="nvjs-tb-arrow-btn"
             class:active={openFlyout === "position"}
             on:click={(e) => toggleFlyout("position", e)}
-            title="Opciones de posición"
+            title={$t("tool.positionOptions")}
         >
             <svg width="7" height="7" viewBox="0 0 24 24" fill="currentColor">
                 <polygon points="0,0 24,12 0,24"></polygon>
@@ -891,7 +909,7 @@
                             <rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1"></rect>
                         </svg>
                     </span>
-                    <span>Posición larga</span>
+                    <span>{$t("tool.positionLong")}</span>
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
@@ -907,7 +925,7 @@
                             <rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1"></rect>
                         </svg>
                     </span>
-                    <span>Posición corta</span>
+                    <span>{$t("tool.positionShort")}</span>
                 </button>
             </div>
         {/if}
@@ -919,7 +937,7 @@
             class="nvjs-tb-btn"
             class:active={activeTool === "measure"}
             on:click={() => selectTool("measure", "nada")}
-            title="Medida (Rango de precio / fecha)"
+            title={$t("tool.measure")}
         >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M14.5 3.5L3.5 14.5a1.4 1.4 0 0 0 0 2l4 4a1.4 1.4 0 0 0 2 0L20.5 9.5a1.4 1.4 0 0 0 0-2l-4-4a1.4 1.4 0 0 0-2 0z"></path>
@@ -940,7 +958,7 @@
             class="nvjs-tb-btn danger"
             class:active={openFlyout === "trash"}
             on:click={(e) => toggleFlyout("trash", e)}
-            title="Eliminar dibujos e indicadores"
+            title={$t("tool.deleteDrawingsIndicators")}
         >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="3 6 5 6 21 6"></polyline>
@@ -953,7 +971,7 @@
             class="nvjs-tb-arrow-btn"
             class:active={openFlyout === "trash"}
             on:click={(e) => toggleFlyout("trash", e)}
-            title="Opciones de eliminación"
+            title={$t("tool.deleteOptions")}
         >
             <svg width="7" height="7" viewBox="0 0 24 24" fill="currentColor">
                 <polygon points="0,0 24,12 0,24"></polygon>
@@ -967,24 +985,36 @@
                     on:click={clearAllDrawings}
                 >
                     <span class="nvjs-flyout-icon">🗑️</span>
-                    <span>{counts.drawings > 0 ? `Eliminar ${counts.drawings} dibujos` : 'Eliminar dibujos'}</span>
+                    <span>{counts.drawings > 0 ? $t("tool.deleteDrawingsN", { n: counts.drawings }) : $t("tool.deleteDrawings")}</span>
                 </button>
                 <button
                     class="nvjs-tb-flyout-item danger-item"
                     on:click={clearAllIndicators}
                 >
                     <span class="nvjs-flyout-icon">📊</span>
-                    <span>{counts.indicators > 0 ? `Eliminar ${counts.indicators} indicadores` : 'Eliminar indicadores'}</span>
+                    <span>{counts.indicators > 0 ? $t("tool.deleteIndicatorsN", { n: counts.indicators }) : $t("tool.deleteIndicators")}</span>
                 </button>
                 <button
                     class="nvjs-tb-flyout-item danger-item"
                     on:click={clearAllDrawingsAndIndicators}
                 >
                     <span class="nvjs-flyout-icon">🧹</span>
-                    <span>{counts.drawings > 0 && counts.indicators > 0 ? `Eliminar ${counts.drawings} dibujos y ${counts.indicators} indicadores` : 'Eliminar dibujos e indicadores'}</span>
+                    <span>{counts.drawings > 0 && counts.indicators > 0 ? $t("tool.deleteBothN", { n: counts.drawings, m: counts.indicators }) : $t("tool.deleteBoth")}</span>
                 </button>
             </div>
         {/if}
+    </div>
+
+    </div>
+
+    <div class="nvjs-tb-lang-wrapper">
+        <button
+            class="nvjs-tb-btn nvjs-tb-lang-btn"
+            on:click={changeLang}
+            title={$t("lang.switch")}
+        >
+            <span class="nvjs-lang-code">{$lang.toUpperCase()}</span>
+        </button>
     </div>
 </aside>
 
@@ -999,11 +1029,37 @@
         display: flex;
         flex-direction: column;
         align-items: center;
-        padding-top: 8px;
-        gap: 4px;
+        gap: 0;
         z-index: 20;
         user-select: none;
         box-sizing: border-box;
+        overflow: visible;
+    }
+
+    .nvjs-tb-scroll {
+        flex: 1 1 auto;
+        min-height: 0;
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        padding-top: 8px;
+        padding-bottom: 4px;
+        overflow-y: auto;
+        overflow-x: hidden;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+        scrollbar-color: #2d3340 transparent;
+    }
+
+    .nvjs-tb-scroll::-webkit-scrollbar {
+        width: 4px;
+    }
+
+    .nvjs-tb-scroll::-webkit-scrollbar-thumb {
+        background: #2d3340;
+        border-radius: 2px;
     }
 
     .nvjs-tb-item-wrapper {
@@ -1080,11 +1136,44 @@
         margin: 6px 0;
     }
 
-    /* Flyout Menu */
+    .nvjs-tb-lang-wrapper {
+        margin-top: 0;
+        margin-bottom: 8px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        padding-top: 5px;
+        border-top: 1px solid #23272f;
+    }
+
+    .nvjs-tb-lang-btn {
+        width: 34px;
+        height: 24px;
+        padding: 0;
+        border: 1px solid #2d3340;
+        border-radius: 5px;
+        background: #181b22;
+    }
+
+    .nvjs-tb-lang-btn:hover {
+        border-color: #3a404d;
+        color: #e0e3eb;
+    }
+
+    .nvjs-lang-code {
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        line-height: 1;
+    }
+
+    /* Flyout Menu (fixed so it is not clipped by the toolbar scroll) */
     .nvjs-tb-flyout {
-        position: absolute;
-        left: 48px;
-        top: 0;
+        position: fixed;
+        left: var(--nvjs-flyout-left, 48px);
+        top: var(--nvjs-flyout-top, 0px);
         background: #181b22;
         border: 1px solid #2d3340;
         border-radius: 6px;
@@ -1093,6 +1182,9 @@
         flex-direction: column;
         gap: 2px;
         min-width: 180px;
+        max-height: calc(100vh - var(--nvjs-flyout-top, 0px) - 10px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
         box-shadow: 0 4px 16px rgba(0, 0, 0, 0.7);
         z-index: 100;
     }
@@ -1129,7 +1221,6 @@
 
     .nvjs-tb-trash-flyout {
         min-width: 220px;
-        top: -60px;
     }
 
     .nvjs-tb-flyout-item.danger-item:hover {

@@ -13,6 +13,7 @@
     import MetaHub from "../core/metaHub.js";
     import logo from "../assets/logo.json";
     import icons from "../assets/icons.json";
+    import { lang, localizeOverlayName, formatCompact } from "../core/i18n.js";
 
     export let gridId; // gridId
     export let ov; // Overlay
@@ -48,7 +49,7 @@
         metaVersion++;
     }
 
-    $: name = ov.name ?? `${ov.type || "Overlay"}-${ov.id}`;
+    $: name = localizeOverlayName(ov.name ?? `${ov.type || "Overlay"}-${ov.id}`, $lang);
     $: fontSz = parseInt(props.config.FONT.split("px").shift());
     $: layoutWidth = layout?.width ?? 0;
     $: styleBase = `
@@ -204,6 +205,8 @@
     function formatter(x, $prec = prec) {
         if (x == undefined) return "x";
         if (typeof x !== "number") return x;
+        // Big values (market cap, volume...) use the same compact units as the axis
+        if (Math.abs(x) >= 1e6) return formatCompact(x, $prec);
         return x.toFixed($prec);
     }
 

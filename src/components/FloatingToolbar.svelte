@@ -2,6 +2,7 @@
     import { onMount, onDestroy } from "svelte";
     import Events from "../core/events.js";
     import DataHub from "../core/dataHub.js";
+    import { t } from "../core/i18n.js";
 
     // Common Tabs
     import CoordinatesTab from "./toolSettings/common/CoordinatesTab.svelte";
@@ -174,79 +175,79 @@
     function getToolTitle(type) {
         switch (type) {
             case "price-label":
-                return "Etiqueta de precio";
+                return $t("tool.priceLabel");
             case "rectangle":
-                return "Rectángulo";
+                return $t("tool.rectangle");
             case "parallel-channel":
-                return "Canal paralelo";
+                return $t("tool.parallelChannel");
             case "flat-channel":
-                return "Techo/suelo plano";
+                return $t("tool.flatChannel");
             case "disjoint-channel":
-                return "Canal disjunto";
+                return $t("tool.disjointChannel");
             case "pitchfork":
-                return "Pitchfork de Andrews";
+                return $t("tool.pitchfork");
             case "elliott-impulse":
-                return "Impulso de Elliott (12345)";
+                return $t("tool.elliottImpulse");
             case "elliott-correction":
-                return "Corrección de Elliott (ABC)";
+                return $t("tool.elliottCorrection");
             case "elliott-triangle":
-                return "Triángulo de Elliott (ABCDE)";
+                return $t("tool.elliottTriangle");
             case "elliott-double":
-                return "Doble combinación (WXY)";
+                return $t("tool.elliottDouble");
             case "elliott-triple":
-                return "Triple combinación (WXYXZ)";
+                return $t("tool.elliottTriple");
             case "gann-fan":
-                return "Abanico de Gann";
+                return $t("tool.gannFan");
             case "gann-box":
-                return "Caja de Gann";
+                return $t("tool.gannBox");
             case "gann-square":
-                return "Cuadrícula de Gann";
+                return $t("tool.gannGrid");
             case "gann-square-free":
-                return "Cuadrado de Gann";
+                return $t("tool.gannSquare");
             case "gann-square-fixed":
-                return "Cuadrado de Gann fijo";
+                return $t("tool.gannSquareFixed");
             case "triangle":
-                return "Triángulo";
+                return $t("tool.triangle");
             case "circle":
-                return "Círculo";
+                return $t("tool.circle");
             case "ellipse":
-                return "Elipse";
+                return $t("tool.ellipse");
             case "arc":
-                return "Arco";
+                return $t("tool.arc");
             case "path":
             case "polyline":
-                return "Polilínea / Trayectoria";
+                return $t("tool.pathTitle");
             case "horizontal":
-                return "Línea horizontal";
+                return $t("tool.horizontal");
             case "vertical":
-                return "Línea vertical";
+                return $t("tool.vertical");
             case "ray":
             case "horizontal-ray":
-                return "Línea Semirrecta";
+                return $t("tool.ray");
             case "segment":
             case "line":
-                return "Línea de tendencia";
+                return $t("tool.segment");
             case "fibonacci":
-                return "Retroceso de Fibonacci";
+                return $t("tool.fibRetracement");
             case "fibo-circle":
-                return "Círculo de Fibonacci";
+                return $t("tool.fibCircle");
             case "fibo-wedge":
-                return "Cuña de Fibonacci";
+                return $t("tool.fibWedge");
             case "fibo-extension":
-                return "Extensión de Fibonacci";
+                return $t("tool.fibExtension");
             case "measure":
             case "range":
-                return "Medida (Rango de precio / fecha)";
+                return $t("tool.measure");
             case "text":
-                return "Texto / Anotación";
+                return $t("tool.text");
             case "long":
-                return "Posición Larga";
+                return $t("tool.long");
             case "short":
-                return "Posición Corta";
+                return $t("tool.short");
             case "position":
-                return "Posición Larga / Corta";
+                return $t("tool.longShort");
             default:
-                return "Configuración";
+                return $t("common.settings");
         }
     }
 
@@ -491,7 +492,7 @@
         on:pointerdown|stopPropagation
     >
         <!-- Drag Handle -->
-        <div class="drag-handle" on:mousedown={onMouseDown} title="Mover barra">
+        <div class="drag-handle" on:mousedown={onMouseDown} title={$t("common.moveToolbar")}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="9" cy="5" r="1.5"></circle><circle cx="9" cy="12" r="1.5"></circle><circle cx="9" cy="19" r="1.5"></circle>
                 <circle cx="15" cy="5" r="1.5"></circle><circle cx="15" cy="12" r="1.5"></circle><circle cx="15" cy="19" r="1.5"></circle>
@@ -506,7 +507,7 @@
                     class="toolbar-btn"
                     class:active={activePopover === "border"}
                     on:click={(e) => togglePopover("border", e)}
-                    title="Color de borde / línea"
+                    title={$t("common.borderColor")}
                 >
                     <div class="icon-with-stripe">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -519,7 +520,7 @@
 
                 {#if activePopover === "border"}
                     <div class="tv-popover-panel">
-                        <div class="popover-title">Color de línea / borde</div>
+                        <div class="popover-title">{$t("common.borderColor")}</div>
                         <div class="palette-grid">
                             {#each colorPalette as row}
                                 <div class="palette-row">
@@ -537,7 +538,7 @@
                         </div>
                         <div class="custom-color-row">
                             <label class="custom-color-label" for="custom-border-color">
-                                <span>Personalizado</span>
+                                <span>{$t("common.custom")}</span>
                                 <input
                                     id="custom-border-color"
                                     type="color"
@@ -560,7 +561,7 @@
                     class="toolbar-btn"
                     class:active={activePopover === "text"}
                     on:click={(e) => togglePopover("text", e)}
-                    title="Color del texto"
+                    title={$t("common.textColor")}
                 >
                     <div class="icon-with-stripe">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -574,7 +575,7 @@
 
                 {#if activePopover === "text"}
                     <div class="tv-popover-panel">
-                        <div class="popover-title">Color del texto</div>
+                        <div class="popover-title">{$t("common.textColor")}</div>
                         <div class="palette-grid">
                             {#each colorPalette as row}
                                 <div class="palette-row">
@@ -592,7 +593,7 @@
                         </div>
                         <div class="custom-color-row">
                             <label class="custom-color-label" for="custom-text-color">
-                                <span>Personalizado</span>
+                                <span>{$t("common.custom")}</span>
                                 <input
                                     id="custom-text-color"
                                     type="color"
@@ -615,7 +616,7 @@
                     class="toolbar-btn width-btn"
                     class:active={activePopover === "width"}
                     on:click={(e) => togglePopover("width", e)}
-                    title="Grosor de línea"
+                    title={$t("common.lineWidth")}
                 >
                     <span class="dash-symbol">—</span>
                     <span class="px-label">{toolSettings.lineWidth || 1}px</span>
@@ -623,7 +624,7 @@
 
                 {#if activePopover === "width"}
                     <div class="tv-popover-panel width-popover">
-                        <div class="popover-title">Grosor de línea</div>
+                        <div class="popover-title">{$t("common.lineWidth")}</div>
                         <div class="options-list">
                             {#each [1, 2, 3, 4] as w}
                                 <button
@@ -650,7 +651,7 @@
                     class="toolbar-btn style-btn"
                     class:active={activePopover === "style"}
                     on:click={(e) => togglePopover("style", e)}
-                    title="Estilo de línea"
+                    title={$t("common.lineStyle")}
                 >
                     {#if toolSettings.lineStyle === "dashed"}
                         <span class="line-style-icon dashed"></span>
@@ -663,7 +664,7 @@
 
                 {#if activePopover === "style"}
                     <div class="tv-popover-panel style-popover">
-                        <div class="popover-title">Estilo de línea</div>
+                        <div class="popover-title">{$t("common.lineStyle")}</div>
                         <div class="options-list">
                             <button
                                 type="button"
@@ -672,7 +673,7 @@
                                 on:click={() => onSelectLineStyle("solid")}
                             >
                                 <span class="line-style-icon solid wide"></span>
-                                <span class="option-label">Línea continua</span>
+                                <span class="option-label">{$t("common.solid")}</span>
                             </button>
                             <button
                                 type="button"
@@ -681,7 +682,7 @@
                                 on:click={() => onSelectLineStyle("dashed")}
                             >
                                 <span class="line-style-icon dashed wide"></span>
-                                <span class="option-label">Línea discontinua</span>
+                                <span class="option-label">{$t("common.dashed")}</span>
                             </button>
                             <button
                                 type="button"
@@ -690,7 +691,7 @@
                                 on:click={() => onSelectLineStyle("dotted")}
                             >
                                 <span class="line-style-icon dotted wide"></span>
-                                <span class="option-label">Línea punteada</span>
+                                <span class="option-label">{$t("common.dotted")}</span>
                             </button>
                         </div>
                     </div>
@@ -706,7 +707,7 @@
                     class="toolbar-btn"
                     class:active={activePopover === "fill"}
                     on:click={(e) => togglePopover("fill", e)}
-                    title="Color de relleno"
+                    title={$t("common.fillColorShort")}
                 >
                     <div class="icon-with-stripe">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -721,7 +722,7 @@
 
                 {#if activePopover === "fill"}
                     <div class="tv-popover-panel fill-popover">
-                        <div class="popover-title">Color de relleno / fondo</div>
+                        <div class="popover-title">{$t("common.fillColor")}</div>
                         <div class="palette-grid">
                             {#each colorPalette as row}
                                 <div class="palette-row">
@@ -740,7 +741,7 @@
 
                         <!-- Opacity Slider -->
                         <div class="popover-slider-row">
-                            <span class="slider-label">Opacidad</span>
+                            <span class="slider-label">{$t("common.opacity")}</span>
                             <input
                                 type="range"
                                 min="0"
@@ -755,7 +756,7 @@
 
                         <div class="custom-color-row">
                             <label class="custom-color-label" for="custom-fill-color">
-                                <span>Personalizado</span>
+                                <span>{$t("common.custom")}</span>
                                 <input
                                     id="custom-fill-color"
                                     type="color"
@@ -778,7 +779,7 @@
             type="button"
             class="toolbar-btn"
             on:click={onSettings}
-            title="Opciones avanzadas"
+            title={$t("common.advancedOptions")}
             class:active={settingsOpen}
         >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -792,7 +793,7 @@
             type="button"
             class="toolbar-btn delete-btn"
             on:click={onDelete}
-            title="Eliminar"
+            title={$t("common.delete")}
         >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="3 6 5 6 21 6"></polyline>
@@ -811,7 +812,7 @@
                 <div class="tv-title-box">
                     <span class="tv-title-text">{getToolTitle(selectedTool.type)}</span>
                 </div>
-                <button class="tv-close-btn" on:click={() => (settingsOpen = false)} title="Cerrar">
+                <button class="tv-close-btn" on:click={() => (settingsOpen = false)} title={$t("common.close")}>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <line x1="18" y1="6" x2="6" y2="18"></line>
                         <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -822,16 +823,16 @@
             <!-- Tabs Navigation -->
             <div class="tv-tabs-nav">
                 <button class="tv-tab-item" class:active={activeTab === "style"} on:click={() => (activeTab = "style")}>
-                    Estilo
+                    {$t("common.style")}
                 </button>
                 <button class="tv-tab-item" class:active={activeTab === "coordinates"} on:click={() => (activeTab = "coordinates")}>
-                    Coordenadas
+                    {$t("common.coordinates")}
                 </button>
                 <button class="tv-tab-item" class:active={activeTab === "text"} on:click={() => (activeTab = "text")}>
-                    Texto
+                    {$t("common.text")}
                 </button>
                 <button class="tv-tab-item" class:active={activeTab === "visibility"} on:click={() => (activeTab = "visibility")}>
-                    Visibilidad
+                    {$t("common.visibility")}
                 </button>
             </div>
 
@@ -864,12 +865,12 @@
             <div class="tv-modal-footer">
                 <div class="tv-footer-left">
                     <button class="tv-btn-template">
-                        Plantilla <span class="tv-arrow-down">⌵</span>
+                        {$t("common.template")} <span class="tv-arrow-down">⌵</span>
                     </button>
                 </div>
                 <div class="tv-footer-right">
-                    <button class="tv-btn-secondary" on:click={onCancel}>Cancelar</button>
-                    <button class="tv-btn-primary" on:click={onAccept}>Aceptar</button>
+                    <button class="tv-btn-secondary" on:click={onCancel}>{$t("common.cancel")}</button>
+                    <button class="tv-btn-primary" on:click={onAccept}>{$t("common.accept")}</button>
                 </div>
             </div>
         </div>

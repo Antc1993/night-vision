@@ -1,4 +1,6 @@
 <script>
+    import { t } from "../../../core/i18n.js";
+
     export let settings = {};
     export let onUpdate = () => {};
 
@@ -10,7 +12,7 @@
 
 <div class="tv-style-container">
     <div class="tv-field-row">
-        <label for="nvjs-rect-color">Color de línea</label>
+        <label for="nvjs-rect-color">{$t("common.lineColor")}</label>
         <input
             id="nvjs-rect-color"
             type="color"
@@ -21,7 +23,7 @@
     </div>
 
     <div class="tv-field-row">
-        <label for="nvjs-rect-width">Grosor de línea</label>
+        <label for="nvjs-rect-width">{$t("common.lineWidth")}</label>
         <div class="tv-slider-box">
             <input
                 id="nvjs-rect-width"
@@ -38,16 +40,16 @@
     </div>
 
     <div class="tv-field-row">
-        <label for="nvjs-rect-line-style">Estilo de línea</label>
+        <label for="nvjs-rect-line-style">{$t("common.lineStyle")}</label>
         <select
             id="nvjs-rect-line-style"
             class="tv-select"
             value={settings.lineStyle || "solid"}
             on:change={(e) => update("lineStyle", e.target.value)}
         >
-            <option value="solid">Sólida</option>
-            <option value="dashed">Discontinua</option>
-            <option value="dotted">Puntos</option>
+            <option value="solid">{$t("common.solid")}</option>
+            <option value="dashed">{$t("common.dashed")}</option>
+            <option value="dotted">{$t("common.dotted")}</option>
         </select>
     </div>
 
@@ -58,7 +60,7 @@
                 checked={settings.showBackground !== false}
                 on:change={(e) => update("showBackground", e.target.checked)}
             />
-            <span>Fondo</span>
+            <span>{$t("common.background")}</span>
         </label>
         <input
             id="nvjs-fill-color"
@@ -74,7 +76,7 @@
 
     {#if settings.showBackground !== false}
         <div class="tv-field-row">
-            <label for="nvjs-rect-opacity">Opacidad de fondo</label>
+            <label for="nvjs-rect-opacity">{$t("common.backgroundOpacity")}</label>
             <div class="tv-slider-box">
                 <input
                     id="nvjs-rect-opacity"

@@ -1,4 +1,6 @@
 <script>
+    import { t } from "../../../core/i18n.js";
+
     export let settings = {};
     export let toolType = "elliott-impulse";
     export let onUpdate = () => {};
@@ -45,7 +47,7 @@
 
 <div class="tv-style-container">
     <div class="tv-field-row">
-        <label for="nvjs-ew-color">Color de línea</label>
+        <label for="nvjs-ew-color">{$t("common.lineColor")}</label>
         <input
             id="nvjs-ew-color"
             type="color"
@@ -56,7 +58,7 @@
     </div>
 
     <div class="tv-field-row">
-        <label for="nvjs-ew-width">Grosor de línea</label>
+        <label for="nvjs-ew-width">{$t("common.lineWidth")}</label>
         <div class="tv-slider-box">
             <input
                 id="nvjs-ew-width"
@@ -73,21 +75,21 @@
     </div>
 
     <div class="tv-field-row">
-        <label for="nvjs-ew-style">Estilo de línea</label>
+        <label for="nvjs-ew-style">{$t("common.lineStyle")}</label>
         <select
             id="nvjs-ew-style"
             class="tv-select"
             value={settings.lineStyle || "solid"}
             on:change={(e) => update("lineStyle", e.target.value)}
         >
-            <option value="solid">Sólida</option>
-            <option value="dashed">Discontinua</option>
-            <option value="dotted">Puntos</option>
+            <option value="solid">{$t("common.solid")}</option>
+            <option value="dashed">{$t("common.dashed")}</option>
+            <option value="dotted">{$t("common.dotted")}</option>
         </select>
     </div>
 
     <div class="tv-field-row">
-        <label for="nvjs-ew-degree">Grado</label>
+        <label for="nvjs-ew-degree">{$t("style.grade")}</label>
         <select
             id="nvjs-ew-degree"
             class="tv-select"
@@ -95,7 +97,7 @@
             on:change={(e) => update("degree", e.target.value)}
         >
             {#each DEGREES as d}
-                <option value={d.id}>{d.name}</option>
+                <option value={d.id}>{$t("degree." + d.id)}</option>
             {/each}
         </select>
     </div>
@@ -107,7 +109,7 @@
                 checked={settings.showLabels !== false}
                 on:change={(e) => update("showLabels", e.target.checked)}
             />
-            <span>Mostrar etiquetas</span>
+            <span>{$t("common.showLabels")}</span>
         </label>
     </div>
 

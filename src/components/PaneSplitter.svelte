@@ -2,6 +2,7 @@
     import { onDestroy } from "svelte";
     import Events from "../core/events.js";
     import DataHub from "../core/dataHub.js";
+    import { t } from "../core/i18n.js";
 
     export let paneIndex = 0; // Top pane index
     export let nextPaneIndex = 1; // Bottom pane index
@@ -147,7 +148,7 @@
     style={splitterStyle}
     on:pointerdown={onPointerDown}
     on:dblclick={onDoubleClick}
-    title="Arrastrar para redimensionar (doble clic para restablecer)"
+    title={$t("panel.resize")}
 >
     <div class="nvjs-splitter-line"></div>
     <div class="nvjs-splitter-handle">

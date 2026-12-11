@@ -1,4 +1,6 @@
 <script>
+    import { t } from "../../../core/i18n.js";
+
     export let settings = {};
     export let toolType = "gann-fan";
     export let onUpdate = () => {};
@@ -89,7 +91,7 @@
 
 <div class="tv-style-container">
     <div class="tv-field-row">
-        <label for="nvjs-gann-color">Color de línea</label>
+        <label for="nvjs-gann-color">{$t("common.lineColor")}</label>
         <input
             id="nvjs-gann-color"
             type="color"
@@ -100,7 +102,7 @@
     </div>
 
     <div class="tv-field-row">
-        <label for="nvjs-gann-width">Grosor de línea</label>
+        <label for="nvjs-gann-width">{$t("common.lineWidth")}</label>
         <div class="tv-slider-box">
             <input
                 id="nvjs-gann-width"
@@ -117,16 +119,16 @@
     </div>
 
     <div class="tv-field-row">
-        <label for="nvjs-gann-style">Estilo de línea</label>
+        <label for="nvjs-gann-style">{$t("common.lineStyle")}</label>
         <select
             id="nvjs-gann-style"
             class="tv-select"
             value={settings.lineStyle || "solid"}
             on:change={(e) => update("lineStyle", e.target.value)}
         >
-            <option value="solid">Sólida</option>
-            <option value="dashed">Discontinua</option>
-            <option value="dotted">Puntos</option>
+            <option value="solid">{$t("common.solid")}</option>
+            <option value="dashed">{$t("common.dashed")}</option>
+            <option value="dotted">{$t("common.dotted")}</option>
         </select>
     </div>
 
@@ -140,7 +142,7 @@
                     checked={settings.extendLeft === true}
                     on:change={(e) => update("extendLeft", e.target.checked)}
                 />
-                <span>Extender hacia atrás</span>
+                <span>{$t("common.extendBack")}</span>
             </label>
         </div>
 
@@ -151,11 +153,11 @@
                     checked={settings.showLabels !== false}
                     on:change={(e) => update("showLabels", e.target.checked)}
                 />
-                <span>Etiquetas</span>
+                <span>{$t("common.labels")}</span>
             </label>
         </div>
 
-        <div class="tv-levels-title">Ángulos</div>
+        <div class="tv-levels-title">{$t("tool.gannAngles")}</div>
         <div class="tv-fan-list">
             {#each settings.fanLines as lvl, idx}
                 <div class="tv-fan-row">
@@ -175,7 +177,7 @@
             {/each}
         </div>
     {:else if toolType === "gann-square"}
-        <div class="tv-levels-title">Niveles de precios</div>
+        <div class="tv-levels-title">{$t("common.priceLevels")}</div>
         <div class="tv-price-list">
             {#each settings.priceLevels as lvl, idx}
                 <div class="tv-price-row">
@@ -208,7 +210,7 @@
                     checked={settings.labelsLeft !== false}
                     on:change={(e) => update("labelsLeft", e.target.checked)}
                 />
-                <span>Etiquetas de la izquierda</span>
+                <span>{$t("tool.gannLeftLabels")}</span>
             </label>
         </div>
 
@@ -219,7 +221,7 @@
                     checked={settings.labelsRight !== false}
                     on:change={(e) => update("labelsRight", e.target.checked)}
                 />
-                <span>Etiquetas de la derecha</span>
+                <span>{$t("tool.gannRightLabels")}</span>
             </label>
         </div>
 
@@ -230,7 +232,7 @@
                     checked={settings.labelsTop !== false}
                     on:change={(e) => update("labelsTop", e.target.checked)}
                 />
-                <span>Etiquetas de arriba</span>
+                <span>{$t("tool.gannTopLabels")}</span>
             </label>
         </div>
 
@@ -241,7 +243,7 @@
                     checked={settings.labelsBottom !== false}
                     on:change={(e) => update("labelsBottom", e.target.checked)}
                 />
-                <span>Etiquetas de abajo</span>
+                <span>{$t("tool.gannBottomLabels")}</span>
             </label>
         </div>
 
@@ -252,11 +254,11 @@
                     checked={settings.showBackground !== false}
                     on:change={(e) => update("showBackground", e.target.checked)}
                 />
-                <span>Fondo entre niveles</span>
+                <span>{$t("tool.gannBackgroundBetween")}</span>
             </label>
         </div>
     {:else if toolType === "gann-square-fixed" || toolType === "gann-square-free"}
-        <div class="tv-levels-title">Niveles</div>
+        <div class="tv-levels-title">{$t("common.levels")}</div>
         <div class="tv-fixed-grid">
             {#each settings.fixedLevels as lv, idx}
                 <div class="tv-fixed-row">
@@ -276,7 +278,7 @@
             {/each}
         </div>
 
-        <div class="tv-levels-title">Abanicos</div>
+        <div class="tv-levels-title">{$t("tool.gannFans")}</div>
         <div class="tv-fixed-grid">
             {#each settings.fixedFans as lv, idx}
                 <div class="tv-fixed-row">
@@ -296,7 +298,7 @@
             {/each}
         </div>
 
-        <div class="tv-levels-title">Arcos</div>
+        <div class="tv-levels-title">{$t("tool.gannArcs")}</div>
         <div class="tv-fixed-grid">
             {#each settings.fixedArcs as lv, idx}
                 <div class="tv-fixed-row">
@@ -317,7 +319,7 @@
         </div>
 
         <div class="tv-field-row">
-            <span class="tv-unified-label">Utilizar un color</span>
+            <span class="tv-unified-label">{$t("common.unifiedColor")}</span>
             <input
                 type="color"
                 class="tv-color-swatch"
@@ -333,7 +335,7 @@
                     checked={settings.showBackground !== false}
                     on:change={(e) => update("showBackground", e.target.checked)}
                 />
-                <span>Fondo</span>
+                <span>{$t("common.background")}</span>
             </label>
             <div class="tv-slider-box">
                 <input
@@ -359,7 +361,7 @@
                     checked={settings.reverse === true}
                     on:change={(e) => update("reverse", e.target.checked)}
                 />
-                <span>Revertir</span>
+                <span>{$t("common.reverse")}</span>
             </label>
         </div>
     {:else}
@@ -370,7 +372,7 @@
                     checked={settings.showLevels !== false}
                     on:change={(e) => update("showLevels", e.target.checked)}
                 />
-                <span>Niveles</span>
+                <span>{$t("common.levels")}</span>
             </label>
         </div>
 
@@ -381,7 +383,7 @@
                     checked={settings.showPriceLevels !== false}
                     on:change={(e) => update("showPriceLevels", e.target.checked)}
                 />
-                <span>Niveles de precio</span>
+                <span>{$t("tool.gannPriceLevels")}</span>
             </label>
         </div>
         <div class="tv-field-row">
@@ -391,7 +393,7 @@
                     checked={settings.showTimeLevels !== false}
                     on:change={(e) => update("showTimeLevels", e.target.checked)}
                 />
-                <span>Niveles de tiempo</span>
+                <span>{$t("tool.gannTimeLevels")}</span>
             </label>
         </div>
         <div class="tv-field-row">
@@ -401,7 +403,7 @@
                     checked={settings.showAngles !== false}
                     on:change={(e) => update("showAngles", e.target.checked)}
                 />
-                <span>Ángulos (diagonales)</span>
+                <span>{$t("tool.gannDiagonals")}</span>
             </label>
         </div>
 
@@ -412,7 +414,7 @@
                     checked={settings.showBackground === true}
                     on:change={(e) => update("showBackground", e.target.checked)}
                 />
-                <span>Fondo</span>
+                <span>{$t("common.background")}</span>
             </label>
             <input
                 type="color"
