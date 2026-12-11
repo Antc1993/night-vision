@@ -13,6 +13,8 @@
     import RectangleStyle from "./toolSettings/styles/RectangleStyle.svelte";
     import ChannelStyle from "./toolSettings/styles/ChannelStyle.svelte";
     import PitchforkStyle from "./toolSettings/styles/PitchforkStyle.svelte";
+    import ElliottWaveStyle from "./toolSettings/styles/ElliottWaveStyle.svelte";
+    import GannStyle from "./toolSettings/styles/GannStyle.svelte";
     import FibonacciStyle from "./toolSettings/styles/FibonacciStyle.svelte";
     import MeasureStyle from "./toolSettings/styles/MeasureStyle.svelte";
     import TextStyle from "./toolSettings/styles/TextStyle.svelte";
@@ -64,6 +66,16 @@
         "flat-channel": ChannelStyle,
         "disjoint-channel": ChannelStyle,
         pitchfork: PitchforkStyle,
+        "elliott-impulse": ElliottWaveStyle,
+        "elliott-correction": ElliottWaveStyle,
+        "elliott-triangle": ElliottWaveStyle,
+        "elliott-double": ElliottWaveStyle,
+        "elliott-triple": ElliottWaveStyle,
+        "gann-fan": GannStyle,
+        "gann-box": GannStyle,
+        "gann-square": GannStyle,
+        "gann-square-free": GannStyle,
+        "gann-square-fixed": GannStyle,
         triangle: RectangleStyle,
         circle: RectangleStyle,
         ellipse: RectangleStyle,
@@ -118,6 +130,10 @@
             "flat-channel",
             "disjoint-channel",
             "pitchfork",
+            "gann-box",
+            "gann-square",
+            "gann-square-free",
+            "gann-square-fixed",
             "triangle",
             "circle",
             "ellipse",
@@ -169,6 +185,26 @@
                 return "Canal disjunto";
             case "pitchfork":
                 return "Pitchfork de Andrews";
+            case "elliott-impulse":
+                return "Impulso de Elliott (12345)";
+            case "elliott-correction":
+                return "Corrección de Elliott (ABC)";
+            case "elliott-triangle":
+                return "Triángulo de Elliott (ABCDE)";
+            case "elliott-double":
+                return "Doble combinación (WXY)";
+            case "elliott-triple":
+                return "Triple combinación (WXYXZ)";
+            case "gann-fan":
+                return "Abanico de Gann";
+            case "gann-box":
+                return "Caja de Gann";
+            case "gann-square":
+                return "Cuadrícula de Gann";
+            case "gann-square-free":
+                return "Cuadrado de Gann";
+            case "gann-square-fixed":
+                return "Cuadrado de Gann fijo";
             case "triangle":
                 return "Triángulo";
             case "circle":
@@ -1132,6 +1168,9 @@
         font-size: 14px;
         user-select: none;
         pointer-events: all;
+        display: flex;
+        flex-direction: column;
+        max-height: 82vh;
     }
 
     .tv-modal-header {
@@ -1209,6 +1248,29 @@
     .tv-modal-body {
         padding: 20px 18px;
         min-height: 140px;
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+        scrollbar-color: #3a404d #1e222d;
+    }
+
+    .tv-modal-body::-webkit-scrollbar {
+        width: 8px;
+    }
+
+    .tv-modal-body::-webkit-scrollbar-track {
+        background: #1e222d;
+    }
+
+    .tv-modal-body::-webkit-scrollbar-thumb {
+        background: #3a404d;
+        border-radius: 4px;
+    }
+
+    .tv-modal-body::-webkit-scrollbar-thumb:hover {
+        background: #4c525e;
     }
 
     /* Modal Footer */

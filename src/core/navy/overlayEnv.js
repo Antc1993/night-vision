@@ -42,6 +42,8 @@ import Pin from '../primitives/navyLib/pin.js'
 import Triangle from '../primitives/navyLib/triangle.js'
 import ParallelChannel from '../primitives/navyLib/parallelChannel.js'
 import Pitchfork from '../primitives/navyLib/pitchfork.js'
+import ElliottWave from '../primitives/navyLib/elliottWave.js'
+import Gann from '../primitives/navyLib/gann.js'
 import PathToolPrimitive from '../primitives/navyLib/pathTool.js'
 import Circle from '../primitives/navyLib/circle.js'
 import Ellipse from '../primitives/navyLib/ellipse.js'
@@ -83,7 +85,7 @@ export default class OverlayEnv {
             candleBody, candleWick, volumeBar,
             fastSma, avgVolume, candleColor,
             roundRect, rescaleFont, drawArrow,
-            TrendLine, Segment, HorizontalLine, HorizontalRay, VerticalLine, TextAnnotation, PriceLabel, PositionTool, Pin, Rectangle, FiboRetracement, FiboExtension, FiboCircle, FiboWedge, Measure, Triangle, ParallelChannel, Pitchfork, PathToolPrimitive, Circle, Ellipse, Arc,
+            TrendLine, Segment, HorizontalLine, HorizontalRay, VerticalLine, TextAnnotation, PriceLabel, PositionTool, Pin, Rectangle, FiboRetracement, FiboExtension, FiboCircle, FiboWedge, Measure, Triangle, ParallelChannel, Pitchfork, ElliottWave, Gann, PathToolPrimitive, Circle, Ellipse, Arc,
             Utils
         }
 

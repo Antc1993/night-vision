@@ -24,7 +24,7 @@
         let drawings = 0;
         let indicators = 0;
         if (hub && hub.data && hub.data.panes) {
-            const toolTypes = ["RectTool", "TriangleTool", "ParallelChannelTool", "PitchforkTool", "CircleTool", "EllipseTool", "ArcTool", "PathTool", "LineTool", "FibonacciRetracementTool", "MeasureTool", "TextTool", "PositionTool"];
+            const toolTypes = ["RectTool", "TriangleTool", "ParallelChannelTool", "PitchforkTool", "ElliottWaveTool", "GannTool", "CircleTool", "EllipseTool", "ArcTool", "PathTool", "LineTool", "FibonacciRetracementTool", "MeasureTool", "TextTool", "PositionTool"];
             for (var pane of hub.data.panes) {
                 for (var ov of pane.overlays || []) {
                     if (ov.dataExt) {
@@ -33,6 +33,8 @@
                         if (ov.dataExt.triangles) drawings += ov.dataExt.triangles.length;
                         if (ov.dataExt.channels) drawings += ov.dataExt.channels.length;
                         if (ov.dataExt.pitchforks) drawings += ov.dataExt.pitchforks.length;
+                        if (ov.dataExt.elliottWaves) drawings += ov.dataExt.elliottWaves.length;
+                        if (ov.dataExt.ganns) drawings += ov.dataExt.ganns.length;
                         if (ov.dataExt.circles) drawings += ov.dataExt.circles.length;
                         if (ov.dataExt.ellipses) drawings += ov.dataExt.ellipses.length;
                         if (ov.dataExt.arcs) drawings += ov.dataExt.arcs.length;
@@ -86,6 +88,10 @@
             events.emit("tool-parallel-channel", "disjoint");
         } else if (type === "pitchfork") {
             events.emit("tool-pitchfork", "nada");
+        } else if (type.startsWith("elliott-")) {
+            events.emit("tool-" + type, "nada");
+        } else if (type.startsWith("gann-")) {
+            events.emit("tool-" + type, "nada");
         } else if (type === "path") {
             events.emit("tool-path", "nada");
         } else if (type === "text") {
@@ -130,7 +136,7 @@
 
     function clearAllIndicators() {
         if (hub && hub.data && hub.data.panes) {
-            const toolTypes = ["RectTool", "TriangleTool", "ParallelChannelTool", "PitchforkTool", "CircleTool", "EllipseTool", "ArcTool", "PathTool", "LineTool", "FibonacciRetracementTool", "MeasureTool", "TextTool", "PositionTool"];
+            const toolTypes = ["RectTool", "TriangleTool", "ParallelChannelTool", "PitchforkTool", "ElliottWaveTool", "GannTool", "CircleTool", "EllipseTool", "ArcTool", "PathTool", "LineTool", "FibonacciRetracementTool", "MeasureTool", "TextTool", "PositionTool"];
             if (hub.data.panes[0]) {
                 hub.data.panes[0].overlays = (hub.data.panes[0].overlays || []).filter(
                     ov => ov.main || toolTypes.includes(ov.type)
@@ -569,6 +575,184 @@
                         </svg>
                     </span>
                     <span>Triángulo (3 puntos)</span>
+                </button>
+            </div>
+        {/if}
+    </div>
+
+    <!-- 4b. Elliott Waves (Impulse, Correction, Triangle, Double, Triple) -->
+    <div class="nvjs-tb-item-wrapper has-arrow">
+        <button
+            class="nvjs-tb-btn"
+            class:active={activeTool.startsWith("elliott-")}
+            on:click={() => selectTool(activeTool.startsWith("elliott-") ? activeTool : "elliott-impulse", "nada")}
+            title={activeTool === "elliott-correction" ? "Corrección de Elliott (ABC)" : activeTool === "elliott-triangle" ? "Triángulo de Elliott (ABCDE)" : activeTool === "elliott-double" ? "Doble combinación (WXY)" : activeTool === "elliott-triple" ? "Triple combinación (WXYXZ)" : activeTool === "elliott-impulse" ? "Impulso de Elliott (12345)" : "Ondas de Elliott"}
+        >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <polyline points="3,18 7,7 11,14 16,4 21,11"></polyline>
+                <circle cx="7" cy="7" r="1.4" fill="currentColor"></circle>
+                <circle cx="11" cy="14" r="1.4" fill="currentColor"></circle>
+                <circle cx="16" cy="4" r="1.4" fill="currentColor"></circle>
+            </svg>
+        </button>
+        <button
+            class="nvjs-tb-arrow-btn"
+            class:active={openFlyout === "elliott-group"}
+            on:click={(e) => toggleFlyout("elliott-group", e)}
+            title="Ondas de Elliott"
+        >
+            <svg width="7" height="7" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="0,0 24,12 0,24"></polygon>
+            </svg>
+        </button>
+
+        {#if openFlyout === "elliott-group"}
+            <div class="nvjs-tb-flyout">
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={activeTool === "elliott-impulse"}
+                    on:click={() => selectTool("elliott-impulse", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <polyline points="3,18 7,7 11,14 16,4 21,11"></polyline>
+                        </svg>
+                    </span>
+                    <span>Impulso (1·2·3·4·5)</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={activeTool === "elliott-correction"}
+                    on:click={() => selectTool("elliott-correction", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <polyline points="3,8 9,17 15,9 21,16"></polyline>
+                        </svg>
+                    </span>
+                    <span>Corrección (A·B·C)</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={activeTool === "elliott-triangle"}
+                    on:click={() => selectTool("elliott-triangle", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <polyline points="3,16 8,7 13,15 17,8 21,14"></polyline>
+                        </svg>
+                    </span>
+                    <span>Triángulo (A·B·C·D·E)</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={activeTool === "elliott-double"}
+                    on:click={() => selectTool("elliott-double", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <polyline points="3,7 8,16 13,8 21,17"></polyline>
+                        </svg>
+                    </span>
+                    <span>Doble combinación (W·X·Y)</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={activeTool === "elliott-triple"}
+                    on:click={() => selectTool("elliott-triple", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <polyline points="2,7 6,15 10,8 14,16 18,8 22,15"></polyline>
+                        </svg>
+                    </span>
+                    <span>Triple combinación (W·X·Y·X·Z)</span>
+                </button>
+            </div>
+        {/if}
+    </div>
+
+    <!-- 4c. Gann Tools (Fan, Box, Square, Square Fixed) -->
+    <div class="nvjs-tb-item-wrapper has-arrow">
+        <button
+            class="nvjs-tb-btn"
+            class:active={activeTool.startsWith("gann-")}
+            on:click={() => selectTool(activeTool.startsWith("gann-") ? activeTool : "gann-fan", "nada")}
+            title={activeTool === "gann-box" ? "Caja de Gann" : activeTool === "gann-square" ? "Cuadrícula de Gann" : activeTool === "gann-square-free" ? "Cuadrado de Gann" : activeTool === "gann-square-fixed" ? "Cuadrado de Gann fijo" : activeTool === "gann-fan" ? "Abanico de Gann" : "Herramientas de Gann"}
+        >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <line x1="3" y1="21" x2="22" y2="13"></line>
+                <line x1="3" y1="21" x2="22" y2="6"></line>
+                <line x1="3" y1="21" x2="18" y2="2"></line>
+            </svg>
+        </button>
+        <button
+            class="nvjs-tb-arrow-btn"
+            class:active={openFlyout === "gann-group"}
+            on:click={(e) => toggleFlyout("gann-group", e)}
+            title="Herramientas de Gann"
+        >
+            <svg width="7" height="7" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="0,0 24,12 0,24"></polygon>
+            </svg>
+        </button>
+
+        {#if openFlyout === "gann-group"}
+            <div class="nvjs-tb-flyout">
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={activeTool === "gann-fan"}
+                    on:click={() => selectTool("gann-fan", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <line x1="3" y1="21" x2="22" y2="13"></line>
+                            <line x1="3" y1="21" x2="22" y2="6"></line>
+                            <line x1="3" y1="21" x2="18" y2="2"></line>
+                        </svg>
+                    </span>
+                    <span>Abanico de Gann</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={activeTool === "gann-square"}
+                    on:click={() => selectTool("gann-square", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <rect x="3" y="4" width="18" height="16"></rect>
+                            <line x1="3" y1="12" x2="21" y2="12"></line>
+                            <line x1="12" y1="4" x2="12" y2="20"></line>
+                        </svg>
+                    </span>
+                    <span>Cuadrícula de Gann</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={activeTool === "gann-square-free"}
+                    on:click={() => selectTool("gann-square-free", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <rect x="3" y="4" width="18" height="16"></rect>
+                            <line x1="3" y1="4" x2="21" y2="20"></line>
+                            <path d="M3 20 A 18 16 0 0 0 15 4"></path>
+                        </svg>
+                    </span>
+                    <span>Cuadrado de Gann</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={activeTool === "gann-square-fixed"}
+                    on:click={() => selectTool("gann-square-fixed", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <rect x="4" y="4" width="16" height="16"></rect>
+                            <line x1="4" y1="4" x2="20" y2="20"></line>
+                        </svg>
+                    </span>
+                    <span>Cuadrado de Gann fijo</span>
                 </button>
             </div>
         {/if}

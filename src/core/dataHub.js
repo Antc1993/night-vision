@@ -13,6 +13,8 @@ const DEFAULT_TOOLS = [
     { name: 'TriangleTool', type: 'TriangleTool' },
     { name: 'ParallelChannelTool', type: 'ParallelChannelTool' },
     { name: 'PitchforkTool', type: 'PitchforkTool' },
+    { name: 'ElliottWaveTool', type: 'ElliottWaveTool' },
+    { name: 'GannTool', type: 'GannTool' },
     { name: 'CircleTool', type: 'CircleTool' },
     { name: 'EllipseTool', type: 'EllipseTool' },
     { name: 'ArcTool', type: 'ArcTool' },

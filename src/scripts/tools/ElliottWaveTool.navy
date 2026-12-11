@@ -1,0 +1,304 @@
+// Navy ~ 0.2-lite
+// <ds>Elliott waves: impulse, correction, triangle, double and triple combo</ds>
+
+[OVERLAY name = ElliottWaveTool, ctx = Canvas, version = 1.0.0]
+
+let waves = {}
+let startDrawTool = null
+
+const COLORS = {
+    'elliott-impulse': '#3D85C6',
+    'elliott-correction': '#3D85C6',
+    'elliott-triangle': '#FF9800',
+    'elliott-double': '#6AA84F',
+    'elliott-triple': '#6AA84F'
+}
+
+init() {
+    for (var w of $core.dataExt.elliottWaves || []) {
+        waves[w.uuid] = new $lib.ElliottWave($core, w, w.isDrawing || false)
+        waves[w.uuid].onSelect = waveSelected
+        if (w.isDrawing) {
+            waves[w.uuid].selected = true
+        }
+    }
+
+    const handlers = {}
+    for (var pattern of ['impulse', 'correction', 'triangle', 'double', 'triple']) {
+        const p = pattern
+        handlers[p] = () => {
+            startDrawTool = 'elliott-' + p
+        }
+        $events.on($core.uuid + ':tool-elliott-' + p, handlers[p])
+        if ($core.dataExt && $core.dataExt.uuid) {
+            $events.on($core.dataExt.uuid + ':tool-elliott-' + p, handlers[p])
+        }
+    }
+
+    $events.on($core.uuid + ':tool-started', activeUuid => {
+        if (activeUuid !== $core.uuid) {
+            startDrawTool = null
+        }
+    })
+
+    $events.on($core.uuid + ':delete-tool', uuid => {
+        if (waves[uuid]) removeWave(uuid)
+    })
+
+    $events.on('delete-all-tools', () => {
+        for (var uuid in waves) {
+            delete waves[uuid]
+        }
+        $core.dataExt.elliottWaves = []
+        $events.emit('update-layout')
+        $events.emit('selection-event', null)
+    })
+
+    $events.on($core.uuid + ':selection-event', data => {
+        if (data && data.overlayUuid !== $core.uuid) {
+            let changed = false
+            for (var uuid in waves) {
+                if (waves[uuid].selected) {
+                    waves[uuid].selected = false
+                    changed = true
+                }
+            }
+            if (changed) $events.emit('update-layout')
+        }
+    })
+
+    $events.on($core.uuid + ':update-settings', data => {
+        const { uuid, settings, p1, p2, text } = data
+        if (waves[uuid]) {
+            if (settings) {
+                waves[uuid].data.settings = Object.assign(waves[uuid].data.settings || {}, settings)
+            }
+            if (text !== undefined) {
+                waves[uuid].data.text = text
+                if (waves[uuid].data.settings) waves[uuid].data.settings.text = text
+            }
+            if (p1 && waves[uuid].pins[0]) {
+                waves[uuid].pins[0].t = p1[0]
+                waves[uuid].pins[0].y$ = p1[1]
+            }
+            if (p2 && waves[uuid].pins[1]) {
+                waves[uuid].pins[1].t = p2[0]
+                waves[uuid].pins[1].y$ = p2[1]
+            }
+            const d = $core.dataExt.elliottWaves.find(x => x.uuid === uuid)
+            if (d) {
+                if (settings) d.settings = Object.assign(d.settings || {}, settings)
+                if (text !== undefined) {
+                    d.text = text
+                    if (d.settings) d.settings.text = text
+                }
+            }
+            waves[uuid].update()
+            $events.emit('update-layout')
+        }
+    })
+}
+
+draw(ctx) {
+    for (var w of Object.values(waves)) {
+        w.draw(ctx)
+    }
+}
+
+newWave(type, event) {
+    if (!$core.dataExt.elliottWaves) {
+        $core.dataExt.elliottWaves = []
+    }
+
+    const cursor = $core.cursor || {}
+    const mouse = $core.mouse || {}
+    const layout = $core.layout
+
+    let cx = cursor.x !== undefined ? cursor.x : (mouse.x !== undefined ? mouse.x : 0)
+    let cy = cursor.y !== undefined ? cursor.y : (mouse.y !== undefined ? mouse.y : 0)
+
+    if (event && event.layerX != null && !isNaN(event.layerX)) cx = event.layerX
+    if (event && event.layerY != null && !isNaN(event.layerY)) cy = event.layerY
+
+    const x2tFn = layout ? (layout.x2time || layout.x2t) : null
+    let t = x2tFn && layout ? x2tFn.call(layout, cx) : null
+    if (t == null || isNaN(t)) {
+        t = (cursor.time != null && !isNaN(cursor.time)) ? cursor.time : cursor.ti
+    }
+    if ((t == null || isNaN(t)) && x2tFn) t = x2tFn.call(layout, cx)
+
+    let $ = layout ? layout.y2value(cy) : 0
+    let uuid = $lib.Utils.uuid3()
+
+    let waveData = {
+        type: type,
+        pattern: type.replace('elliott-', ''),
+        points: [[t, $]],
+        p1: [t, $],
+        uuid: uuid,
+        isDrawing: true,
+        settings: Object.assign({
+            color: COLORS[type] || '#3D85C6',
+            lineWidth: 2,
+            lineStyle: 'solid',
+            showLabels: true,
+            degree: 'intermediate',
+            textColor: '#ffffff'
+        }, $core.hub.getToolDefaults(type) || {})
+    }
+
+    $core.dataExt.elliottWaves.push(waveData)
+    waves[uuid] = new $lib.ElliottWave($core, waveData, true)
+    waves[uuid].onSelect = waveSelected
+    waves[uuid].selected = true
+
+    $events.emit('tool-started', $core.uuid)
+    $events.emit('scroll-lock', true)
+    $events.emit('hub:set-drawing-in-progress', true)
+    $events.emit('update-layout')
+    startDrawTool = null
+    if (event) event.__toolCaptured = true
+}
+
+waveSelected($uuid, openSettings = false) {
+    let selectedWave = null
+    for (var uuid in waves) {
+        waves[uuid].selected = uuid === $uuid
+        if (waves[uuid].selected) selectedWave = waves[uuid]
+    }
+
+    $events.emit('update-layout')
+
+    if (selectedWave) {
+        $events.emit('selection-event', {
+            uuid: $uuid,
+            overlayUuid: $core.uuid,
+            type: selectedWave.data.type || 'elliott-impulse',
+            settings: selectedWave.data.settings || {},
+            data: selectedWave.data,
+            x: $core.mouse ? $core.mouse.x : 0,
+            y: $core.mouse ? $core.mouse.y : 0,
+            gridOffset: $core.layout.sbMax[0],
+            paneOffset: $core.layout.offset,
+            openSettings: openSettings
+        })
+    } else {
+        $events.emit('selection-event', null)
+    }
+}
+
+removeWave(uuid) {
+    delete waves[uuid]
+    $core.dataExt.elliottWaves = $core.dataExt.elliottWaves.filter(x => x.uuid !== uuid)
+    $events.emit('update-layout')
+    $events.emit('selection-event', null)
+}
+
+propagate(name, data) {
+    const list = (name === 'mousedown' || name === 'click' || name === 'dblclick') ? Object.values(waves).slice().reverse() : Object.values(waves)
+    for (var w of list) {
+        if (w[name]) w[name](data)
+    }
+}
+
+dblclick(event) {
+    if (startDrawTool) return
+    const drawingWave = Object.values(waves).find(x => x.isDrawing || x.pins.some(p => p.state === 'tracking'))
+    if (drawingWave) return
+    if ($core.hub?.isDrawingMode && $core.hub.isDrawingMode()) return
+
+    for (var w of Object.values(waves).slice().reverse()) {
+        if (w.collision() || (w.pins && w.pins.some(p => p.hover()))) {
+            waveSelected(w.data.uuid, true)
+            if (event) {
+                event.__toolCaptured = true
+                if (event.stopPropagation) event.stopPropagation()
+            }
+            return
+        }
+    }
+}
+
+mousedown(event) {
+    if (startDrawTool) {
+        newWave(startDrawTool, event)
+        if (event) event.__toolCaptured = true
+        return
+    }
+
+    const drawingWave = Object.values(waves).find(x => x.isDrawing || x.pins.some(p => p.state === 'tracking'))
+    if (drawingWave) {
+        drawingWave.mousedown(event)
+        if (event) event.__toolCaptured = true
+        return
+    }
+
+    if ($core.hub?.isDrawingMode && $core.hub.isDrawingMode()) {
+        return
+    }
+
+    if (event && (event.__toolCaptured || $lib.Utils.defaultPrevented(event))) {
+        return
+    }
+
+    if (event && event.detail === 2) {
+        for (var w of Object.values(waves).slice().reverse()) {
+            if (w.collision() || (w.pins && w.pins.some(p => p.hover()))) {
+                waveSelected(w.data.uuid, true)
+                event.__toolCaptured = true
+                return
+            }
+        }
+    }
+
+    let hit = false
+    for (var w2 of Object.values(waves).slice().reverse()) {
+        if (w2.collision() || w2.pins.some(p => p.hover())) {
+            hit = true
+            break
+        }
+    }
+
+    if (!hit) {
+        const hadSelected = Object.values(waves).some(x => x.selected)
+        if (hadSelected) {
+            waveSelected(null)
+        }
+    }
+
+    $events.emit('update-layout')
+    propagate('mousedown', event)
+}
+
+mouseup(event) {
+    propagate('mouseup', event)
+}
+
+mousemove(event) {
+    propagate('mousemove', event)
+}
+
+keydown(event) {
+    if (event.code === 'Escape') {
+        const drawingWave = Object.values(waves).find(x => x.isDrawing || x.pins.some(p => p.state === 'tracking'))
+        if (drawingWave) {
+            removeWave(drawingWave.data.uuid)
+            $events.emit('scroll-lock', false)
+            $events.emit('hub:set-drawing-in-progress', false)
+            $events.emit('hub:set-drawing-tool', null)
+            return
+        }
+        if (startDrawTool) {
+            startDrawTool = null
+            $events.emit('hub:set-drawing-tool', null)
+            return
+        }
+    }
+
+    if (event.code === 'Backspace' || event.code === 'Delete') {
+        let s = Object.values(waves).find(x => x.selected)
+        if (s) removeWave(s.data.uuid)
+    }
+}
+
+legend() => null

@@ -1,0 +1,371 @@
+// Navy ~ 0.2-lite
+// <ds>Gann tools: fan, box, square and fixed square</ds>
+
+[OVERLAY name = GannTool, ctx = Canvas, version = 1.0.0]
+
+let ganns = {}
+let startDrawTool = null
+
+const DEFAULT_FAN = [
+    { key: '1x1', enabled: true, color: '#ffffff' },
+    { key: '2x1', enabled: true, color: '#ff9800' },
+    { key: '1x2', enabled: true, color: '#4caf50' },
+    { key: '3x1', enabled: false, color: '#f23645' },
+    { key: '1x3', enabled: false, color: '#2196f3' },
+    { key: '4x1', enabled: true, color: '#f23645' },
+    { key: '1x4', enabled: true, color: '#2196f3' },
+    { key: '8x1', enabled: false, color: '#9c27b0' },
+    { key: '1x8', enabled: false, color: '#00bcd4' }
+]
+
+init() {
+    for (var g of $core.dataExt.ganns || []) {
+        ganns[g.uuid] = new $lib.Gann($core, g, g.isDrawing || false)
+        ganns[g.uuid].onSelect = gannSelected
+        if (g.isDrawing) {
+            ganns[g.uuid].selected = true
+        }
+    }
+
+    for (var t of ['gann-fan', 'gann-box', 'gann-square', 'gann-square-free', 'gann-square-fixed']) {
+        const type = t
+        const handler = () => {
+            startDrawTool = type
+        }
+        $events.on($core.uuid + ':tool-' + type, handler)
+        if ($core.dataExt && $core.dataExt.uuid) {
+            $events.on($core.dataExt.uuid + ':tool-' + type, handler)
+        }
+    }
+
+    $events.on($core.uuid + ':tool-started', activeUuid => {
+        if (activeUuid !== $core.uuid) {
+            startDrawTool = null
+        }
+    })
+
+    $events.on($core.uuid + ':delete-tool', uuid => {
+        if (ganns[uuid]) removeGann(uuid)
+    })
+
+    $events.on('delete-all-tools', () => {
+        for (var uuid in ganns) {
+            delete ganns[uuid]
+        }
+        $core.dataExt.ganns = []
+        $events.emit('update-layout')
+        $events.emit('selection-event', null)
+    })
+
+    $events.on($core.uuid + ':selection-event', data => {
+        if (data && data.overlayUuid !== $core.uuid) {
+            let changed = false
+            for (var uuid in ganns) {
+                if (ganns[uuid].selected) {
+                    ganns[uuid].selected = false
+                    changed = true
+                }
+            }
+            if (changed) $events.emit('update-layout')
+        }
+    })
+
+    $events.on($core.uuid + ':update-settings', data => {
+        const { uuid, settings, p1, p2, text } = data
+        if (ganns[uuid]) {
+            if (settings) {
+                ganns[uuid].data.settings = Object.assign(ganns[uuid].data.settings || {}, settings)
+            }
+            if (text !== undefined) {
+                ganns[uuid].data.text = text
+                if (ganns[uuid].data.settings) ganns[uuid].data.settings.text = text
+            }
+            if (p1 && ganns[uuid].pins[0]) {
+                ganns[uuid].pins[0].t = p1[0]
+                ganns[uuid].pins[0].y$ = p1[1]
+            }
+            if (p2 && ganns[uuid].pins[1]) {
+                ganns[uuid].pins[1].t = p2[0]
+                ganns[uuid].pins[1].y$ = p2[1]
+            }
+            const d = $core.dataExt.ganns.find(x => x.uuid === uuid)
+            if (d) {
+                if (settings) d.settings = Object.assign(d.settings || {}, settings)
+                if (text !== undefined) {
+                    d.text = text
+                    if (d.settings) d.settings.text = text
+                }
+                if (p1) d.p1 = p1
+                if (p2) d.p2 = p2
+            }
+            ganns[uuid].update()
+            $events.emit('update-layout')
+        }
+    })
+}
+
+draw(ctx) {
+    for (var g of Object.values(ganns)) {
+        g.draw(ctx)
+    }
+}
+
+newGann(type, event) {
+    if (!$core.dataExt.ganns) {
+        $core.dataExt.ganns = []
+    }
+
+    const cursor = $core.cursor || {}
+    const mouse = $core.mouse || {}
+    const layout = $core.layout
+
+    let cx = cursor.x !== undefined ? cursor.x : (mouse.x !== undefined ? mouse.x : 0)
+    let cy = cursor.y !== undefined ? cursor.y : (mouse.y !== undefined ? mouse.y : 0)
+
+    if (event && event.layerX != null && !isNaN(event.layerX)) cx = event.layerX
+    if (event && event.layerY != null && !isNaN(event.layerY)) cy = event.layerY
+
+    const x2tFn = layout ? (layout.x2time || layout.x2t) : null
+    let t = x2tFn && layout ? x2tFn.call(layout, cx) : null
+    if (t == null || isNaN(t)) {
+        t = (cursor.time != null && !isNaN(cursor.time)) ? cursor.time : cursor.ti
+    }
+    if ((t == null || isNaN(t)) && x2tFn) t = x2tFn.call(layout, cx)
+
+    let $ = layout ? layout.y2value(cy) : 0
+    let uuid = $lib.Utils.uuid3()
+
+    let data = {
+        type: type,
+        p1: [t, $],
+        p2: [t, $],
+        uuid: uuid,
+        isDrawing: true,
+        settings: Object.assign({
+            color: '#2962ff',
+            lineWidth: 1.5,
+            lineStyle: 'solid',
+            labelColor: '#787b86',
+            levelColor: '#787b86',
+            showLabels: true,
+            extendLeft: false,
+            showLevels: true,
+            showTimeLevels: true,
+            showPriceLevels: true,
+            showAngles: true,
+            showFan: true,
+            showArcs: true,
+            reverse: false,
+            showBackground: true,
+            fillOpacity: 20,
+            textColor: '#ffffff',
+            labelsLeft: true,
+            labelsRight: true,
+            labelsTop: true,
+            labelsBottom: true,
+            priceLevels: [
+                { value: 0, enabled: true, color: '#9e9e9e' },
+                { value: 0.25, enabled: true, color: '#ff9800' },
+                { value: 0.382, enabled: true, color: '#00bcd4' },
+                { value: 0.5, enabled: true, color: '#4caf50' },
+                { value: 0.618, enabled: true, color: '#26a69a' },
+                { value: 0.75, enabled: true, color: '#2196f3' },
+                { value: 1, enabled: true, color: '#9e9e9e' }
+            ],
+            fanLines: JSON.parse(JSON.stringify(DEFAULT_FAN)),
+            fixedLevels: [
+                { value: 0, enabled: true, color: '#9e9e9e' },
+                { value: 1, enabled: true, color: '#ff9800' },
+                { value: 2, enabled: true, color: '#00bcd4' },
+                { value: 3, enabled: true, color: '#4caf50' },
+                { value: 4, enabled: true, color: '#26a69a' },
+                { value: 5, enabled: true, color: '#9e9e9e' }
+            ],
+            fixedFans: [
+                { key: '8x1', enabled: false, color: '#9c64b0' },
+                { key: '5x1', enabled: false, color: '#d32f2f' },
+                { key: '4x1', enabled: false, color: '#9e9e9e' },
+                { key: '3x1', enabled: false, color: '#b8860b' },
+                { key: '2x1', enabled: true, color: '#00bcd4' },
+                { key: '1x1', enabled: true, color: '#4caf50' },
+                { key: '1x2', enabled: true, color: '#26a69a' },
+                { key: '1x3', enabled: false, color: '#26a69a' },
+                { key: '1x4', enabled: false, color: '#2196f3' },
+                { key: '1x5', enabled: false, color: '#9c64b0' },
+                { key: '1x8', enabled: false, color: '#9c64b0' }
+            ],
+            fixedArcs: [
+                { key: '1x0', enabled: true, color: '#ff9800' },
+                { key: '1.5x0', enabled: true, color: '#ff9800' },
+                { key: '2x1', enabled: true, color: '#00bcd4' },
+                { key: '3x1', enabled: true, color: '#4caf50' },
+                { key: '4x1', enabled: true, color: '#26a69a' },
+                { key: '5x1', enabled: true, color: '#2196f3' },
+                { key: '1x1', enabled: true, color: '#ff9800' },
+                { key: '2x0', enabled: true, color: '#00bcd4' },
+                { key: '3x0', enabled: true, color: '#4caf50' },
+                { key: '4x0', enabled: true, color: '#26a69a' },
+                { key: '5x0', enabled: true, color: '#2196f3' }
+            ],
+            unifiedColor: '#4caf50',
+            levels: [
+                { value: 0.25, enabled: true },
+                { value: 0.5, enabled: true },
+                { value: 0.75, enabled: true }
+            ]
+        }, $core.hub.getToolDefaults(type) || {})
+    }
+
+    $core.dataExt.ganns.push(data)
+    ganns[uuid] = new $lib.Gann($core, data, true)
+    ganns[uuid].onSelect = gannSelected
+    ganns[uuid].selected = true
+
+    $events.emit('tool-started', $core.uuid)
+    $events.emit('scroll-lock', true)
+    $events.emit('hub:set-drawing-in-progress', true)
+    $events.emit('update-layout')
+    startDrawTool = null
+    if (event) event.__toolCaptured = true
+}
+
+gannSelected($uuid, openSettings = false) {
+    let selected = null
+    for (var uuid in ganns) {
+        ganns[uuid].selected = uuid === $uuid
+        if (ganns[uuid].selected) selected = ganns[uuid]
+    }
+
+    $events.emit('update-layout')
+
+    if (selected) {
+        $events.emit('selection-event', {
+            uuid: $uuid,
+            overlayUuid: $core.uuid,
+            type: selected.data.type,
+            settings: selected.data.settings || {},
+            data: selected.data,
+            x: $core.mouse ? $core.mouse.x : 0,
+            y: $core.mouse ? $core.mouse.y : 0,
+            gridOffset: $core.layout.sbMax[0],
+            paneOffset: $core.layout.offset,
+            openSettings: openSettings
+        })
+    } else {
+        $events.emit('selection-event', null)
+    }
+}
+
+removeGann(uuid) {
+    delete ganns[uuid]
+    $core.dataExt.ganns = $core.dataExt.ganns.filter(x => x.uuid !== uuid)
+    $events.emit('update-layout')
+    $events.emit('selection-event', null)
+}
+
+propagate(name, data) {
+    const list = (name === 'mousedown' || name === 'click' || name === 'dblclick') ? Object.values(ganns).slice().reverse() : Object.values(ganns)
+    for (var g of list) {
+        if (g[name]) g[name](data)
+    }
+}
+
+dblclick(event) {
+    if (startDrawTool) return
+    const drawingG = Object.values(ganns).find(x => x.isDrawing || x.pins.some(p => p.state === 'tracking'))
+    if (drawingG) return
+    if ($core.hub?.isDrawingMode && $core.hub.isDrawingMode()) return
+
+    for (var g of Object.values(ganns).slice().reverse()) {
+        if (g.collision() || (g.pins && g.pins.some(p => p.hover()))) {
+            gannSelected(g.data.uuid, true)
+            if (event) {
+                event.__toolCaptured = true
+                if (event.stopPropagation) event.stopPropagation()
+            }
+            return
+        }
+    }
+}
+
+mousedown(event) {
+    if (startDrawTool) {
+        newGann(startDrawTool, event)
+        if (event) event.__toolCaptured = true
+        return
+    }
+
+    const drawingG = Object.values(ganns).find(x => x.isDrawing || x.pins.some(p => p.state === 'tracking'))
+    if (drawingG) {
+        drawingG.mousedown(event)
+        if (event) event.__toolCaptured = true
+        return
+    }
+
+    if ($core.hub?.isDrawingMode && $core.hub.isDrawingMode()) {
+        return
+    }
+
+    if (event && (event.__toolCaptured || $lib.Utils.defaultPrevented(event))) {
+        return
+    }
+
+    if (event && event.detail === 2) {
+        for (var g of Object.values(ganns).slice().reverse()) {
+            if (g.collision() || (g.pins && g.pins.some(p => p.hover()))) {
+                gannSelected(g.data.uuid, true)
+                event.__toolCaptured = true
+                return
+            }
+        }
+    }
+
+    let hit = false
+    for (var g2 of Object.values(ganns).slice().reverse()) {
+        if (g2.collision() || g2.pins.some(p => p.hover())) {
+            hit = true
+            break
+        }
+    }
+
+    if (!hit) {
+        const hadSelected = Object.values(ganns).some(x => x.selected)
+        if (hadSelected) gannSelected(null)
+    }
+
+    $events.emit('update-layout')
+    propagate('mousedown', event)
+}
+
+mouseup(event) {
+    propagate('mouseup', event)
+}
+
+mousemove(event) {
+    propagate('mousemove', event)
+}
+
+keydown(event) {
+    if (event.code === 'Escape') {
+        const drawingG = Object.values(ganns).find(x => x.isDrawing || x.pins.some(p => p.state === 'tracking'))
+        if (drawingG) {
+            removeGann(drawingG.data.uuid)
+            $events.emit('scroll-lock', false)
+            $events.emit('hub:set-drawing-in-progress', false)
+            $events.emit('hub:set-drawing-tool', null)
+            return
+        }
+        if (startDrawTool) {
+            startDrawTool = null
+            $events.emit('hub:set-drawing-tool', null)
+            return
+        }
+    }
+
+    if (event.code === 'Backspace' || event.code === 'Delete') {
+        let s = Object.values(ganns).find(x => x.selected)
+        if (s) removeGann(s.data.uuid)
+    }
+}
+
+legend() => null
