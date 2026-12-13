@@ -3,7 +3,7 @@
     import Events from "../core/events.js";
     import DataHub from "../core/dataHub.js";
     import Scripts from "../core/scripts.js";
-    import { t } from "../core/i18n.js";
+    import { t, lang } from "../core/i18n.js";
 
     export let props = {};
     export let layout = {};
@@ -404,21 +404,43 @@
     }
 
     function getInputLabel(key) {
+        if (propsSchema[key]?.title) return localizeText(propsSchema[key].title);
         const tk = "prop.input." + key;
         const tr = $t(tk);
         if (tr !== tk) return tr;
-        if (propsSchema[key]?.title) return propsSchema[key].title;
         if (INPUT_LABELS[key]) return INPUT_LABELS[key];
         return formatPropLabel(key);
     }
 
     function getColorLabel(key) {
+        if (propsSchema[key]?.title) return localizeText(propsSchema[key].title);
         const tk = "prop.color." + key;
         const tr = $t(tk);
         if (tr !== tk) return tr;
-        if (propsSchema[key]?.title) return propsSchema[key].title;
         if (COLOR_LABELS[key]) return COLOR_LABELS[key];
         return formatPropLabel(key);
+    }
+
+    // Accept "text", { es, en } or a host i18n key
+    function localizeText(value, key) {
+        if (value == null) return value;
+        if (typeof value === "object") {
+            return value[$lang] || value.es || value.en || "";
+        }
+        if (key) return $t(value);
+        return value;
+    }
+
+    function getOptionLabel(opt) {
+        if (opt && typeof opt === "object") {
+            if (opt.labelKey) return $t(opt.labelKey);
+            if (opt.label != null) return localizeText(opt.label);
+            return opt.value;
+        }
+        if (opt === "Day") return $t("settings.daySession");
+        if (opt === "Week") return $t("settings.week");
+        if (opt === "Month") return $t("settings.month");
+        return opt;
     }
 
     function toColorPickerHex(str) {
@@ -572,9 +594,9 @@
                                                 { value: 'Month', label: $t("settings.month") }
                                             ] : [])) as opt}
                                                 {#if typeof opt === 'object' && opt !== null}
-                                                    <option value={opt.value}>{opt.label || opt.value}</option>
+                                                    <option value={opt.value}>{getOptionLabel(opt)}</option>
                                                 {:else}
-                                                    <option value={opt}>{opt === 'Day' ? $t("settings.daySession") : opt === 'Week' ? $t("settings.week") : opt === 'Month' ? $t("settings.month") : opt}</option>
+                                                    <option value={opt}>{getOptionLabel(opt)}</option>
                                                 {/if}
                                             {/each}
                                         </select>

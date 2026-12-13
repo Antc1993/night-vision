@@ -400,12 +400,14 @@
                 if (catalogTypes.has(type.toLowerCase())) continue;
                 let info = scriptsHub.iScripts[type];
                 let tag = info.tagProps || {};
+                let author = info.author || tag.author || $t("panel.user");
                 found.push({
                     type: type,
                     name: info.name || type,
                     category: "custom",
                     catLabel: "Personalizado",
-                    desc: info.desc || tag.desc || `Indicador personalizado NavyJS (${info.author || "Usuario"}).`,
+                    desc: info.desc || tag.desc || $t("panel.customIndicatorDesc", { author }),
+                    descEn: info.descEn || tag.descEn || "",
                     author: info.author || "",
                     version: info.version || "1.0.0",
                     pane: tag.pane || (tag.targetPane === "main" ? "main" : "new"),
@@ -428,12 +430,14 @@
                 if (type.endsWith("Tool")) continue;
                 let info = scriptsHub.prefabs[type];
                 let tag = info.tagProps || {};
+                let author = info.author || tag.author || $t("panel.user");
                 found.push({
                     type: type,
                     name: info.name || type,
                     category: "custom",
                     catLabel: "Personalizado",
-                    desc: info.desc || tag.desc || `Overlay personalizado NavyJS (${info.author || "Usuario"}).`,
+                    desc: info.desc || tag.desc || $t("panel.customOverlayDesc", { author }),
+                    descEn: info.descEn || tag.descEn || "",
                     author: info.author || "",
                     version: info.version || "1.0.0",
                     pane: tag.pane || (tag.targetPane === "new" ? "new" : "main"),

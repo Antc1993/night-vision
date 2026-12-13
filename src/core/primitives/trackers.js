@@ -265,6 +265,10 @@ export default class Trackers extends Layer {
         if (!data) return
         let d = data.data || data
 
+        // Freehand strokes have many points; they don't need
+        // start/end price labels on the axis
+        if (d.type === "brush" || d.type === "highlighter") return
+
         if (Array.isArray(d.p1)) add(d.p1[1], color)
         if (Array.isArray(d.p2)) add(d.p2[1], color)
         if (Array.isArray(d.p3)) add(d.p3[1], color)

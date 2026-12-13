@@ -3,7 +3,8 @@ name: nightvision-indicator-builder
 description: >-
   Comprehensive guide and reference for creating custom indicators and overlays for NightVision charts.
   Use when creating, modifying, or porting indicators (including Pine Script ports) using NavyJS (.navy),
-  NightVision Script Engine (SE), built-in overlays, and built-in indicators.
+  NightVision Script Engine (SE), built-in overlays, and built-in indicators. Also covers external
+  indicators/overlays, the automatic properties UI, and their ES/EN translations.
 ---
 
 # NightVision Indicator & Overlay Builder Skill
@@ -231,3 +232,121 @@ When adding an indicator with a different value range (e.g. Volume, RSI, Oscilla
 1. Assign it `scale: 'B'` in `overlay.settings.scale`.
 2. Configure `pane.settings.scaleTemplate = [['A'], ['B']]` (or `[[], ['A', 'B']]`).
 3. Always update `settings.scaleSideIdxs = ['A', 'B']` and call `chart.update('full')` when toggling template sides to avoid sidebar rendering mismatch.
+
+---
+
+## 7. Indicadores externos: opciones automáticas e i18n
+
+### 7.1 Cómo se carga un indicador externo
+
+- Por archivo: cualquier `.navy` en `src/scripts/indicators/*.navy` se registra automáticamente (`import.meta.glob`).
+- En runtime: `new NightVision(el, { scripts: [src] })`, donde `src` es el texto `.navy` de un `[INDICATOR]` o `[OVERLAY]`.
+- En caliente: `Scripts.add(src)` vuelve a parsear y registra el script sin recrear el chart.
+- Metadatos en la etiqueta:
+  - `[INDICATOR name=MyIndicator, author=ACME, version=1.2.0]` para indicadores del Script Engine.
+  - `[OVERLAY name=MyOverlay, ctx=Canvas, author=ACME, version=1.2.0]` para overlays NavyJS.
+  - Descripción: comentario `// <ds>Texto</ds>` o atributo `desc=`.
+- El catálogo los detecta automáticamente como categoría **Custom/Personalizado** y muestra: tipo, nombre, descripción, autor, versión y destino (`pane` o `targetPane`: `main` / `new`).
+- Se insertan con `events.emitSpec("hub", "add-indicator", { type, props: {}, isOverlay, targetPane })`.
+
+### 7.2 Pestañas del modal de propiedades
+
+Al pulsar el engranaje del indicador en la leyenda se abre `ScriptSettingsModal`, generado a partir del esquema del script:
+
+| Pestaña | Contenido | Origen |
+| :--- | :--- | :--- |
+| **Inputs / Entradas** | Steppers numéricos, switches, textos y selects | `prop('key', { ... })` |
+| **Style / Estilo** | Color pickers, grosor de línea, precisión, capa (z-index) | Props de color, `lineWidth`, `prec`, `zIndex` |
+| **Visibility / Visibilidad** | Mostrar en gráfico, mostrar en leyenda, panel actual | `settings.display`, `settings.showLegend` |
+| **Info / Code** | Tipo, versión, autor, JSON de propiedades actuales | Metadatos + `editingProps` |
+| **Footer** | Reset, Cancel, OK | — |
+
+Los cambios se aplican **en vivo** (`emitLiveUpdate`), se guardan en los props/settings del overlay y persisten con el layout. **Cancel** restaura el snapshot y **Reset** vuelve a `__initialProps` / `__initialSettings`.
+
+### 7.3 Campos soportados por `prop()`
+
+```navy
+prop('length', {
+    type: 'integer',      // number | integer | boolean | string | opt | color
+    def: 14,
+    min: 1,
+    max: 500,
+    step: 1,
+    title: { es: 'Periodo', en: 'Period' },   // string | { es, en }
+    options: [
+        { value: 'sma', label: { es: 'Media simple', en: 'Simple MA' } },
+        { value: 'ema', labelKey: 'miIndicador.ema' } // clave del i18n del host
+    ]
+})
+```
+
+Mapeo automático a la UI:
+
+| Prop | Control |
+| :--- | :--- |
+| `type: 'number'` / `'integer'` | Stepper con `min`, `max`, `step` |
+| `type: 'boolean'` | Switch |
+| `type: 'string'` | Input de texto |
+| `type: 'opt'` u `options` presente | Select |
+| `type: 'color'` o clave con `color`/`colour`/`colors` | Color picker en **Style** |
+| `lineWidth` | Selector de grosor en **Style** |
+| `prec` / `precision` | Selector de precisión en **Style** |
+| `zIndex` | Capa (z-index) en **Style** |
+| `showSMA` / `showMid` | Toggles adicionales en **Style** |
+| `anchor` | Select Día / Semana / Mes traducido |
+
+Las claves `lineWidth`, `prec`, `zIndex`, `display`, `showLegend`, `type`, `uuid`, `id`, etc. son internas y no se muestran como inputs genéricos.
+
+### 7.4 Ejemplo completo de indicador externo
+
+```navy
+[INDICATOR name=MyExternal, author=ACME, version=1.2.0]
+// <ds>Media móvil configurable con banda opcional</ds>
+
+prop('length', { type: 'integer', def: 14, min: 1, max: 500, step: 1,
+    title: { es: 'Periodo', en: 'Period' } })
+prop('mode', { type: 'opt', def: 'ema', title: { es: 'Modo', en: 'Mode' },
+    options: [
+        { value: 'sma', label: { es: 'Media simple', en: 'Simple MA' } },
+        { value: 'ema', label: { es: 'Media exponencial', en: 'Exponential MA' } }
+    ] })
+prop('showBand', { type: 'boolean', def: true,
+    title: { es: 'Mostrar banda', en: 'Show band' } })
+prop('bandColor', { type: 'color', def: '#2962ff' })
+prop('lineWidth', { type: 'integer', def: 2, min: 1, max: 4 })
+prop('prec', { type: 'integer', def: 2 })
+prop('zIndex', { type: 'integer', def: 0 })
+
+init() { /* cálculo */ }
+draw(ctx) { /* render */ }
+```
+
+Con esto el modal muestra automáticamente: Periodo, Modo (select bilingüe), Mostrar banda, Color de banda, Grosor, Precisión y Capa.
+
+### 7.5 Traducción de las opciones (ES/EN)
+
+Orden de resolución de etiquetas:
+
+1. `prop('key', { title: { es, en } })` del propio script.
+2. `src/core/i18n.js` → `prop.input.<key>` / `prop.color.<key>`.
+3. Etiqueta automática camelCase (inglés).
+4. El propio `key` como último recurso.
+
+Para opciones de un select:
+
+- `label: { es: '...', en: '...' }` → se traduce solo.
+- `labelKey: 'clave.del.host'` → usa `$t('clave.del.host')`.
+- `label: 'texto'` → se muestra tal cual (úsalo solo si es neutro).
+
+Catálogo:
+
+- `desc` se muestra en español.
+- `descEn` se muestra en inglés (si existe); si no, cae a `desc`.
+- Si el script no trae descripción, se usa una cadena traducida del host.
+
+Recomendaciones:
+
+- En indicadores externos, usar `title: { es, en }` y `options[].label: { es, en }`.
+- En indicadores del host, añadir también las claves `prop.input.<key>` y `prop.color.<key>` en **es** y **en**.
+- No traducir `type`, `value` de opciones, claves de props ni valores de datos.
+- Los nombres técnicos (SMA, RSI, Keltner, etc.) pueden quedarse igual en ambos idiomas.

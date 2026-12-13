@@ -2,13 +2,48 @@
 // triangle, double combo and triple combo)
 
 import Math2 from '../../../stuff/math.js'
+import { get } from 'svelte/store'
+import { translate, lang } from '../../i18n.js'
 
 const PATTERNS = {
     impulse: { waves: 5, labels: ['1', '2', '3', '4', '5'] },
     correction: { waves: 3, labels: ['A', 'B', 'C'] },
     triangle: { waves: 5, labels: ['A', 'B', 'C', 'D', 'E'] },
     double: { waves: 3, labels: ['W', 'X', 'Y'] },
-    triple: { waves: 5, labels: ['W', 'X', 'Y', 'X', 'Z'] }
+    triple: { waves: 5, labels: ['W', 'X', 'Y', 'X', 'Z'] },
+
+    // Chart patterns (no Elliott degrees, labels on every point)
+    xabcd: { waves: 4, labels: ['X', 'A', 'B', 'C', 'D'], noDegree: true, labelAll: true, fillTriangles: [[0, 1, 2], [2, 3, 4]], ratioLines: [
+        { a: 0, b: 2, ratio: 'abxa' },
+        { a: 1, b: 3, ratio: 'bcab' },
+        { a: 2, b: 4, ratio: 'cdbc' },
+        { a: 0, b: 4, ratio: 'adxa' }
+    ] },
+    cypher: { waves: 4, labels: ['X', 'A', 'B', 'C', 'D'], noDegree: true, labelAll: true, fillTriangles: [[0, 1, 2], [2, 3, 4]], ratioLines: [
+        { a: 1, b: 3, ratio: 'acxa' },
+        { a: 0, b: 4, ratio: 'xdxc' }
+    ] },
+    'head-shoulders': {
+        waves: 6,
+        labels: ['', '', '', '', '', '', ''],
+        labelKeys: ['', 'pattern.hsLeft', '', 'pattern.hsHead', '', 'pattern.hsRight', ''],
+        noDegree: true,
+        labelAll: true,
+        necklinePair: [2, 4],
+        fillMode: 'headShoulders'
+    },
+    abcd: {
+        waves: 3,
+        labels: ['A', 'B', 'C', 'D'],
+        noDegree: true,
+        labelAll: true,
+        ratioLines: [
+            { a: 0, b: 2, ratio: 'bcab' },
+            { a: 1, b: 3, ratio: 'cdbc' }
+        ]
+    },
+    'triangle-pattern': { waves: 4, labels: ['A', 'B', 'C', 'D', 'E'], noDegree: true, labelAll: true },
+    'three-drives': { waves: 5, labels: ['1', '2', '3', '4', '5', '6'], noDegree: true, labelAll: true }
 }
 
 const DEGREES = {
@@ -74,6 +109,15 @@ export default class ElliottWave {
     }
 
     getLabels() {
+        if (this.cfg.noDegree) {
+            if (this.cfg.labelKeys) {
+                return this.cfg.labelKeys.map(k =>
+                    k ? translate(get(lang), k) : ''
+                )
+            }
+            return this.cfg.labels
+        }
+
         const deg = DEGREES[this.settings().degree || 'intermediate'] || DEGREES.intermediate
         const w = deg.wrap
 
@@ -151,6 +195,50 @@ export default class ElliottWave {
         else if (sett.lineStyle === 'dotted') ctx.setLineDash([2, 4])
         else ctx.setLineDash([])
 
+        // Translucent background for chart patterns
+        if (this.cfg.labelAll && sett.showBackground !== false && pts.length >= 3) {
+            const fillColor = sett.backColor || sett.fillColor || sett.color || '#2962ff'
+            const opacity = sett.fillOpacity != null ? sett.fillOpacity : 12
+
+            ctx.save()
+            ctx.globalAlpha = opacity / 100
+            ctx.fillStyle = fillColor
+
+            const areas = this.cfg.fillTriangles
+            if (this.cfg.fillMode === 'headShoulders') {
+                this.fillHeadShoulders(ctx, pts)
+            } else if (areas) {
+                if (pts.length >= this.required) {
+                    for (const tri of areas) {
+                        const a = pts[tri[0]]
+                        const b = pts[tri[1]]
+                        const c = pts[tri[2]]
+                        if (!a || !b || !c) continue
+                        ctx.beginPath()
+                        ctx.moveTo(a[0], a[1])
+                        ctx.lineTo(b[0], b[1])
+                        ctx.lineTo(c[0], c[1])
+                        ctx.closePath()
+                        ctx.fill()
+                    }
+                }
+            } else {
+                ctx.beginPath()
+                ctx.moveTo(pts[0][0], pts[0][1])
+                for (let i = 1; i < pts.length; i++) {
+                    ctx.lineTo(pts[i][0], pts[i][1])
+                }
+                ctx.closePath()
+                ctx.fill()
+            }
+            ctx.restore()
+        }
+
+        // Dashed guide lines and harmonic ratios
+        if (this.cfg.ratioLines && this.pins.length >= this.required) {
+            this.drawRatioGuides(ctx, pts, sett)
+        }
+
         ctx.beginPath()
         ctx.moveTo(pts[0][0], pts[0][1])
         for (let i = 1; i < pts.length; i++) {
@@ -159,19 +247,65 @@ export default class ElliottWave {
         ctx.stroke()
         ctx.setLineDash([])
 
+        if (this.cfg.ratioLines && this.pins.length >= this.required) {
+            this.drawRatioLabels(ctx, pts, sett)
+        }
+
+        // Optional neckline (head & shoulders)
+        if (this.cfg.necklinePair &&
+            pts.length > Math.max(...this.cfg.necklinePair)) {
+            const pair = this.cfg.necklinePair
+            const a = pts[pair[0]]
+            const b = pts[pair[1]]
+            const layout = this.core.layout
+
+            const dx = b[0] - a[0]
+            if (layout && Math.abs(dx) >= 1) {
+                const slope = (b[1] - a[1]) / dx
+                const yAt = x => a[1] + slope * (x - a[0])
+
+                let left = 0
+                let right = layout.width
+
+                // If the first point is on or below the line,
+                // the neckline is cut there and does not extend further
+                const first = pts[0]
+                if (first && first[1] >= yAt(first[0]) - 1) {
+                    left = Math.max(0, Math.min(layout.width, first[0]))
+                }
+
+                // Same behavior for the last point on the right side
+                const last = pts[6]
+                if (last && last[1] >= yAt(last[0]) - 1) {
+                    right = Math.max(left, Math.min(layout.width, last[0]))
+                }
+
+                ctx.save()
+                ctx.setLineDash([4, 4])
+                ctx.globalAlpha = 0.65
+                ctx.strokeStyle = sett.color || '#3D85C6'
+                ctx.beginPath()
+                ctx.moveTo(left, yAt(left))
+                ctx.lineTo(right, yAt(right))
+                ctx.stroke()
+                ctx.restore()
+            }
+        }
+
         // Wave labels at the end of every wave (skip the origin)
         if (sett.showLabels !== false) {
             const labels = this.getLabels()
+            const labelAll = this.cfg.labelAll === true
             ctx.font = '12px Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif'
             ctx.textAlign = 'center'
             ctx.textBaseline = 'middle'
             ctx.fillStyle = sett.labelColor || sett.color || '#3D85C6'
 
-            for (let i = 1; i < pts.length; i++) {
-                const label = labels[i - 1]
+            for (let i = labelAll ? 0 : 1; i < pts.length; i++) {
+                const label = labels[labelAll ? i : i - 1]
                 if (!label) continue
 
-                const prev = pts[i - 1]
+                const prev = pts[i - 1] || pts[i]
                 const next = pts[i + 1] || prev
                 const isHigh = pts[i][1] <= prev[1] && pts[i][1] <= next[1]
                 const dy = isHigh ? -12 : 12
@@ -190,6 +324,121 @@ export default class ElliottWave {
                 pin.draw(ctx)
             }
         }
+    }
+
+    fillHeadShoulders(ctx, pts) {
+        if (pts.length < 7) return
+        const fillTri = (a, b, c) => {
+            ctx.beginPath()
+            ctx.moveTo(a[0], a[1])
+            ctx.lineTo(b[0], b[1])
+            ctx.lineTo(c[0], c[1])
+            ctx.closePath()
+            ctx.fill()
+        }
+
+        // Head triangle is always filled
+        fillTri(pts[2], pts[3], pts[4])
+
+        // Neckline through the two troughs
+        const [x2, y2] = pts[2]
+        const [x4, y4] = pts[4]
+        const dx = x4 - x2
+        if (Math.abs(dx) < 1) return
+        const neckY = x => y2 + (y4 - y2) * ((x - x2) / dx)
+
+        // Left shoulder: point 1 on/below the line + point 2 above it
+        if (pts[0][1] >= neckY(pts[0][0]) - 1 &&
+            pts[1][1] <= neckY(pts[1][0]) + 1) {
+            fillTri(pts[0], pts[1], pts[2])
+        }
+
+        // Right shoulder: point 6 above the line + point 7 on/below it
+        if (pts[5][1] <= neckY(pts[5][0]) + 1 &&
+            pts[6][1] >= neckY(pts[6][0]) - 1) {
+            fillTri(pts[4], pts[5], pts[6])
+        }
+    }
+
+    priceRatio(kind) {
+        const p = i => {
+            const pin = this.pins[i]
+            return pin && pin.y$ != null ? pin.y$ : null
+        }
+        const X = p(0), A = p(1), B = p(2), C = p(3), D = p(4)
+        const div = (a, b) => (a == null || b == null || Math.abs(b) < 1e-12)
+            ? null : Math.abs(a / b)
+
+        switch (kind) {
+            case 'abxa': return div(B - A, A - X)
+            case 'bcab': return div(C - B, B - A)
+            case 'cdbc': return div(D - C, C - B)
+            case 'adxa': return div(D - A, A - X)
+            case 'acxa': return div(C - X, A - X)
+            case 'xdxc': return div(D - X, C - X)
+            default: return null
+        }
+    }
+
+    drawRatioGuides(ctx, pts, sett) {
+        if (sett.showGuides === false) return
+
+        ctx.save()
+        ctx.setLineDash([4, 4])
+        ctx.lineWidth = 1
+        ctx.strokeStyle = sett.color || '#3D85C6'
+        ctx.globalAlpha = 0.7
+        ctx.beginPath()
+        for (const line of this.cfg.ratioLines) {
+            const a = pts[line.a]
+            const b = pts[line.b]
+            if (!a || !b) continue
+            ctx.moveTo(a[0], a[1])
+            ctx.lineTo(b[0], b[1])
+        }
+        ctx.stroke()
+        ctx.restore()
+    }
+
+    drawRatioLabels(ctx, pts, sett) {
+        if (sett.showGuides === false || sett.showRatios === false) return
+
+        ctx.save()
+        ctx.font = '11px Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif'
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+
+        for (const line of this.cfg.ratioLines) {
+            const a = pts[line.a]
+            const b = pts[line.b]
+            if (!a || !b) continue
+
+            const dx = b[0] - a[0]
+            const dy = b[1] - a[1]
+            if (Math.sqrt(dx * dx + dy * dy) < 14) continue
+
+            const value = this.priceRatio(line.ratio)
+            if (value == null || !isFinite(value)) continue
+
+            const text = value.toFixed(3)
+            const mx = (a[0] + b[0]) / 2
+            const my = (a[1] + b[1]) / 2
+            const w = ctx.measureText(text).width + 8
+            const h = 16
+
+            ctx.fillStyle = 'rgba(19, 23, 34, 0.88)'
+            if (ctx.roundRect) {
+                ctx.beginPath()
+                ctx.roundRect(mx - w / 2, my - h / 2, w, h, 3)
+                ctx.fill()
+            } else {
+                ctx.fillRect(mx - w / 2, my - h / 2, w, h)
+            }
+
+            ctx.fillStyle = sett.labelColor || sett.color || '#3D85C6'
+            ctx.fillText(text, mx, my + 1)
+        }
+        ctx.restore()
     }
 
     drawText(ctx, text, midX, midY, sett) {

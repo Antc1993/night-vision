@@ -78,8 +78,18 @@ export default class TrendLine {
         else if (sett.lineStyle === 'dotted') ctx.setLineDash([2, 3])
         else ctx.setLineDash([])
         ctx.beginPath()
-        this.line.draw(ctx)
-        ctx.stroke()
+        if (this.data.type === 'arrow') {
+            this.drawArrow(ctx, sett)
+        } else if (this.data.type === 'cyclic-lines') {
+            this.drawCyclicLines(ctx, sett)
+        } else if (this.data.type === 'time-cycles') {
+            this.drawTimeCycles(ctx, sett)
+        } else if (this.data.type === 'sine-line') {
+            this.drawSineLine(ctx, sett)
+        } else {
+            this.line.draw(ctx)
+            ctx.stroke()
+        }
         ctx.setLineDash([])
 
         const text = this.data.text || sett.text
@@ -92,6 +102,99 @@ export default class TrendLine {
                 pin.draw(ctx)
             }
         }
+    }
+
+    drawCyclicLines(ctx, sett) {
+        const layout = this.core.layout
+        const x1 = this.line.x1
+        const period = this.line.x2 - x1
+        if (!layout || Math.abs(period) < 3) return
+
+        const start = Math.floor(-x1 / period) - 1
+        const end = Math.ceil((layout.width - x1) / period) + 1
+
+        ctx.beginPath()
+        for (let n = start; n <= end; n++) {
+            const x = x1 + n * period
+            if (x < -1 || x > layout.width + 1) continue
+            ctx.moveTo(x, 0)
+            ctx.lineTo(x, layout.height)
+        }
+        ctx.stroke()
+    }
+
+    drawTimeCycles(ctx, sett) {
+        const layout = this.core.layout
+        const centerX = this.line.x1
+        const centerY = this.line.y1
+        const period = Math.abs(this.line.x2 - centerX)
+        if (!layout || period < 4) return
+
+        ctx.beginPath()
+        for (let n = 1; n <= 40; n++) {
+            const rx = n * period
+            if (rx > layout.width * 1.5) break
+            const ry = rx * 0.6
+            ctx.moveTo(centerX + rx, centerY)
+            ctx.ellipse(centerX, centerY, rx, ry, 0, 0, Math.PI * 2)
+        }
+        ctx.stroke()
+    }
+
+    drawSineLine(ctx, sett) {
+        const layout = this.core.layout
+        const x1 = this.line.x1
+        const y1 = this.line.y1
+        const period = Math.max(16, Math.abs(this.line.x2 - x1) * 2)
+        const amplitude = Math.abs(this.line.y2 - y1)
+        if (!layout) return
+
+        ctx.beginPath()
+        for (let x = 0; x <= layout.width; x += 2) {
+            const y = y1 + amplitude * Math.sin(((x - x1) / period) * Math.PI * 2)
+            if (x === 0) ctx.moveTo(x, y)
+            else ctx.lineTo(x, y)
+        }
+        ctx.stroke()
+    }
+
+    drawArrow(ctx, sett) {
+        const x1 = this.line.x1
+        const y1 = this.line.y1
+        const tipX = this.line.x2
+        const tipY = this.line.y2
+        const dx = tipX - x1
+        const dy = tipY - y1
+        const len = Math.sqrt(dx * dx + dy * dy)
+        if (len < 2) return
+
+        const angle = Math.atan2(dy, dx)
+        const size = Math.min(18, Math.max(10, (sett.lineWidth || 1) * 5))
+        const spread = Math.PI / 7
+
+        // Stop the line at the base of the head so the tip stays sharp
+        const baseDist = size * Math.cos(spread)
+        const baseX = tipX - baseDist * Math.cos(angle)
+        const baseY = tipY - baseDist * Math.sin(angle)
+
+        ctx.beginPath()
+        ctx.moveTo(x1, y1)
+        ctx.lineTo(baseX, baseY)
+        ctx.stroke()
+
+        ctx.beginPath()
+        ctx.moveTo(tipX, tipY)
+        ctx.lineTo(
+            tipX - size * Math.cos(angle - spread),
+            tipY - size * Math.sin(angle - spread)
+        )
+        ctx.lineTo(
+            tipX - size * Math.cos(angle + spread),
+            tipY - size * Math.sin(angle + spread)
+        )
+        ctx.closePath()
+        ctx.fillStyle = sett.color || '#33ff33'
+        ctx.fill()
     }
 
     drawText(ctx, text, sett) {

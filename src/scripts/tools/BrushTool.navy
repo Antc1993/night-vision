@@ -1,0 +1,353 @@
+// Navy ~ 0.2-lite
+// <ds>Freehand brush and highlighter [click + drag]</ds>
+
+[OVERLAY name = BrushTool, ctx = Canvas, version = 1.0.0]
+
+let brushes = {}
+let startDrawTool = false
+let pendingType = 'brush'
+let drawingUuid = null
+let drag = null
+
+init() {
+    // Restore brushed strokes from dataExt
+    for (var b of $core.dataExt.brushes || []) {
+        brushes[b.uuid] = new $lib.Brush($core, b, b.isDrawing || false)
+        brushes[b.uuid].onSelect = brushSelected
+        if (b.isDrawing) {
+            brushes[b.uuid].selected = true
+        }
+    }
+
+    const handleToolBrush = type => {
+        pendingType = type === 'highlighter' ? 'highlighter' : 'brush'
+        startDrawTool = true
+    }
+    $events.on($core.uuid + ':tool-brush', handleToolBrush)
+    if ($core.dataExt && $core.dataExt.uuid) {
+        $events.on($core.dataExt.uuid + ':tool-brush', handleToolBrush)
+    }
+
+    $events.on($core.uuid + ':tool-started', activeUuid => {
+        if (activeUuid !== $core.uuid) {
+            startDrawTool = false
+        }
+    })
+
+    $events.on($core.uuid + ':delete-tool', uuid => {
+        if (brushes[uuid]) removeBrush(uuid)
+    })
+
+    $events.on('delete-all-tools', () => {
+        for (var uuid in brushes) {
+            delete brushes[uuid]
+        }
+        $core.dataExt.brushes = []
+        drawingUuid = null
+        drag = null
+        $events.emit('update-layout')
+        $events.emit('selection-event', null)
+    })
+
+    $events.on($core.uuid + ':selection-event', data => {
+        if (data && data.overlayUuid !== $core.uuid) {
+            let changed = false
+            for (var uuid in brushes) {
+                if (brushes[uuid].selected) {
+                    brushes[uuid].selected = false
+                    changed = true
+                }
+            }
+            if (changed) $events.emit('update-layout')
+        }
+    })
+
+    $events.on($core.uuid + ':update-settings', data => {
+        const { uuid, settings } = data
+        if (brushes[uuid] && settings) {
+            brushes[uuid].data.settings = Object.assign(
+                brushes[uuid].data.settings || {}, settings
+            )
+            const d = $core.dataExt.brushes.find(x => x.uuid === uuid)
+            if (d) {
+                d.settings = Object.assign(d.settings || {}, settings)
+            }
+            $events.emit('update-layout')
+        }
+    })
+}
+
+draw(ctx) {
+    for (var b of Object.values(brushes)) {
+        b.draw(ctx)
+    }
+}
+
+pointFromEvent(event) {
+    const layout = $core.layout
+    if (!layout) return [0, 0]
+
+    const cursor = $core.cursor || {}
+    const mouse = $core.mouse || {}
+
+    let x = event && event.layerX != null && !isNaN(event.layerX)
+        ? event.layerX
+        : (cursor.x != null ? cursor.x : (mouse.x != null ? mouse.x : 0))
+    let y = event && event.layerY != null && !isNaN(event.layerY)
+        ? event.layerY
+        : (cursor.y != null ? cursor.y : (mouse.y != null ? mouse.y : 0))
+
+    const x2tFn = layout.x2time || layout.x2t
+    let t = x2tFn ? x2tFn.call(layout, x) : 0
+    let price = layout.y2value(y)
+    return [t, price]
+}
+
+newBrush(event) {
+    if (!$core.dataExt.brushes) {
+        $core.dataExt.brushes = []
+    }
+
+    const type = pendingType
+    const point = pointFromEvent(event)
+    const isHighlighter = type === 'highlighter'
+
+    const defaults = isHighlighter
+        ? { color: '#ffeb3b', lineWidth: 16, opacity: 35, smoothing: true }
+        : { color: '#2962ff', lineWidth: 3, opacity: 100, smoothing: true }
+
+    let data = {
+        type: type,
+        points: [point],
+        uuid: $lib.Utils.uuid3(),
+        isDrawing: true,
+        settings: Object.assign(defaults, $core.hub.getToolDefaults(type) || {})
+    }
+
+    $core.dataExt.brushes.push(data)
+    brushes[data.uuid] = new $lib.Brush($core, data, true)
+    brushes[data.uuid].onSelect = brushSelected
+    brushes[data.uuid].selected = true
+    drawingUuid = data.uuid
+
+    $events.emit('tool-started', $core.uuid)
+    $events.emit('scroll-lock', true)
+    $events.emit('hub:set-drawing-in-progress', true)
+    $events.emit('update-layout')
+    startDrawTool = false
+    if (event) event.__toolCaptured = true
+}
+
+addPoint(event) {
+    const brush = brushes[drawingUuid]
+    if (!brush) return
+    const point = pointFromEvent(event)
+    const layout = $core.layout
+    const points = brush.data.points
+    const last = points[points.length - 1]
+
+    if (last && layout) {
+        const dx = layout.time2x(point[0]) - layout.time2x(last[0])
+        const dy = layout.value2y(point[1]) - layout.value2y(last[1])
+        if ((dx * dx + dy * dy) < 1.2) return
+    }
+
+    points.push(point)
+    $events.emit('update-layout')
+    if (event) event.__toolCaptured = true
+}
+
+finishBrush(event) {
+    if (!drawingUuid) return
+    const brush = brushes[drawingUuid]
+    drawingUuid = null
+
+    if (!brush) return
+
+    brush.isDrawing = false
+    brush.data.isDrawing = false
+    brush.selected = false
+
+    if (brush.data.points.length < 2) {
+        removeBrush(brush.data.uuid)
+    } else {
+        $events.emit('scroll-lock', false)
+        $events.emit('hub:set-drawing-in-progress', false)
+        $events.emit('selection-event', null)
+        $events.emit('update-layout')
+    }
+
+    if (event) event.__toolCaptured = true
+}
+
+brushSelected(uuid, openSettings = false) {
+    let selected = null
+    for (var id in brushes) {
+        brushes[id].selected = id === uuid
+        if (brushes[id].selected) selected = brushes[id]
+    }
+
+    $events.emit('update-layout')
+
+    if (selected) {
+        $events.emit('selection-event', {
+            uuid: uuid,
+            overlayUuid: $core.uuid,
+            type: selected.data.type || 'brush',
+            settings: selected.data.settings || {},
+            data: selected.data,
+            x: $core.mouse ? $core.mouse.x : 0,
+            y: $core.mouse ? $core.mouse.y : 0,
+            gridOffset: $core.layout.sbMax[0],
+            paneOffset: $core.layout.offset,
+            openSettings: openSettings
+        })
+    } else {
+        $events.emit('selection-event', null)
+    }
+}
+
+removeBrush(uuid) {
+    delete brushes[uuid]
+    $core.dataExt.brushes = $core.dataExt.brushes.filter(x => x.uuid !== uuid)
+    if (drawingUuid === uuid) drawingUuid = null
+    $events.emit('update-layout')
+    $events.emit('selection-event', null)
+}
+
+mousedown(event) {
+    if (startDrawTool) {
+        newBrush(event)
+        return
+    }
+
+    if (drawingUuid) {
+        addPoint(event)
+        return
+    }
+
+    if ($core.hub?.isDrawingMode && $core.hub.isDrawingMode()) return
+    if (event && (event.__toolCaptured || $lib.Utils.defaultPrevented(event))) return
+
+    const point = pointFromEvent(event)
+    const layout = $core.layout
+    const x = layout ? layout.time2x(point[0]) : 0
+    const y = layout ? layout.value2y(point[1]) : 0
+
+    let hit = null
+    for (var b of Object.values(brushes).slice().reverse()) {
+        if (b.collisionAt(x, y)) {
+            hit = b
+            break
+        }
+    }
+
+    if (hit) {
+        const isDbl = event && event.detail === 2
+        brushSelected(hit.data.uuid, isDbl)
+
+        if (!isDbl) {
+            drag = {
+                uuid: hit.data.uuid,
+                start: point,
+                points: hit.data.points.map(p => [p[0], p[1]])
+            }
+            $events.emit('scroll-lock', true)
+            $events.emit('set-cursor', 'grabbing')
+        }
+
+        if (event) event.__toolCaptured = true
+        return
+    }
+
+    const hadSelected = Object.values(brushes).some(b => b.selected)
+    if (hadSelected) {
+        for (var id in brushes) brushes[id].selected = false
+        $events.emit('selection-event', null)
+        $events.emit('update-layout')
+    }
+}
+
+mousemove(event) {
+    if (drawingUuid) {
+        addPoint(event)
+        return
+    }
+
+    if (drag) {
+        const brush = brushes[drag.uuid]
+        if (!brush) {
+            drag = null
+            return
+        }
+        const point = pointFromEvent(event)
+        const dt = point[0] - drag.start[0]
+        const dp = point[1] - drag.start[1]
+        brush.data.points = drag.points.map(p => [p[0] + dt, p[1] + dp])
+        $events.emit('update-layout')
+        if (event) event.__toolCaptured = true
+    }
+}
+
+mouseup(event) {
+    if (drawingUuid) {
+        finishBrush(event)
+        return
+    }
+
+    if (drag) {
+        drag = null
+        $events.emit('scroll-lock', false)
+        $events.emit('set-cursor', 'pointer')
+        if (event) event.__toolCaptured = true
+    }
+}
+
+mouseout(event) {
+    if (drawingUuid) {
+        finishBrush(event)
+    }
+}
+
+dblclick(event) {
+    if (drawingUuid) {
+        finishBrush(event)
+        return
+    }
+    if ($core.hub?.isDrawingMode && $core.hub.isDrawingMode()) return
+
+    const point = pointFromEvent(event)
+    const layout = $core.layout
+    const x = layout ? layout.time2x(point[0]) : 0
+    const y = layout ? layout.value2y(point[1]) : 0
+
+    for (var b of Object.values(brushes).slice().reverse()) {
+        if (b.collisionAt(x, y)) {
+            brushSelected(b.data.uuid, true)
+            if (event) event.__toolCaptured = true
+            return
+        }
+    }
+}
+
+keydown(event) {
+    if (drawingUuid && (event.code === 'Escape' || event.code === 'Enter')) {
+        finishBrush(event)
+        $events.emit('hub:set-drawing-in-progress', false)
+        $events.emit('hub:set-drawing-tool', null)
+        return
+    }
+
+    if (startDrawTool && event.code === 'Escape') {
+        startDrawTool = false
+        $events.emit('hub:set-drawing-tool', null)
+        return
+    }
+
+    if (event.code === 'Backspace' || event.code === 'Delete') {
+        let selected = Object.values(brushes).find(b => b.selected)
+        if (selected) removeBrush(selected.data.uuid)
+    }
+}
+
+legend() => null

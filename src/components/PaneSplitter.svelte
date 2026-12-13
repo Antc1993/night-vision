@@ -179,7 +179,7 @@
         left: 0;
         width: 100%;
         height: 1px;
-        background-color: #2a2e39;
+        background-color: #3a404d;
         transition: background-color 0.15s, height 0.15s, box-shadow 0.15s;
     }
 
@@ -189,13 +189,13 @@
         width: 36px;
         height: 6px;
         background: #1e222d;
-        border: 1px solid #363c4e;
+        border: 1px solid #3a404d;
         border-radius: 3px;
         display: flex;
         align-items: center;
         justify-content: center;
         gap: 3px;
-        opacity: 0;
+        opacity: 0.55;
         transition: opacity 0.15s, background-color 0.15s, border-color 0.15s;
     }
 

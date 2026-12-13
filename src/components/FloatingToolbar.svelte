@@ -20,6 +20,8 @@
     import MeasureStyle from "./toolSettings/styles/MeasureStyle.svelte";
     import TextStyle from "./toolSettings/styles/TextStyle.svelte";
     import PositionStyle from "./toolSettings/styles/PositionStyle.svelte";
+    import BrushStyle from "./toolSettings/styles/BrushStyle.svelte";
+    import PatternStyle from "./toolSettings/styles/PatternStyle.svelte";
 
     export let props = {};
     export let layout = {};
@@ -83,6 +85,14 @@
         arc: RectangleStyle,
         path: LineStyle,
         polyline: LineStyle,
+        brush: BrushStyle,
+        highlighter: BrushStyle,
+        xabcd: PatternStyle,
+        cypher: PatternStyle,
+        "head-shoulders": PatternStyle,
+        abcd: PatternStyle,
+        "triangle-pattern": PatternStyle,
+        "three-drives": PatternStyle,
         fibonacci: FibonacciStyle,
         "fibo-circle": FibonacciStyle,
         "fibo-wedge": FibonacciStyle,
@@ -160,7 +170,8 @@
     }
 
     function hasLineStyle(type) {
-        return type !== "text" && type !== "price-label";
+        return type !== "text" && type !== "price-label" &&
+            type !== "brush" && type !== "highlighter";
     }
 
     function hasTextColor(type) {
@@ -217,6 +228,28 @@
             case "path":
             case "polyline":
                 return $t("tool.pathTitle");
+            case "brush":
+                return $t("tool.brush");
+            case "highlighter":
+                return $t("tool.highlighter");
+            case "xabcd":
+                return $t("tool.patternXabcd");
+            case "cypher":
+                return $t("tool.patternCypher");
+            case "head-shoulders":
+                return $t("tool.patternHeadShoulders");
+            case "abcd":
+                return $t("tool.patternAbcd");
+            case "triangle-pattern":
+                return $t("tool.patternTriangle");
+            case "three-drives":
+                return $t("tool.patternThreeDrives");
+            case "cyclic-lines":
+                return $t("tool.cyclicLines");
+            case "time-cycles":
+                return $t("tool.timeCycles");
+            case "sine-line":
+                return $t("tool.sineLine");
             case "horizontal":
                 return $t("tool.horizontal");
             case "vertical":
@@ -224,6 +257,8 @@
             case "ray":
             case "horizontal-ray":
                 return $t("tool.ray");
+            case "arrow":
+                return $t("tool.arrow");
             case "segment":
             case "line":
                 return $t("tool.segment");
@@ -851,7 +886,7 @@
                         bind:p1Bar={coordP1Bar}
                         bind:p2Price={coordP2Price}
                         bind:p2Bar={coordP2Bar}
-                        hasP2={selectedTool.type !== "horizontal" && selectedTool.type !== "vertical" && selectedTool.type !== "ray" && selectedTool.type !== "horizontal-ray" && selectedTool.type !== "text" && selectedTool.type !== "price-label"}
+                        hasP2={selectedTool.type !== "horizontal" && selectedTool.type !== "vertical" && selectedTool.type !== "ray" && selectedTool.type !== "horizontal-ray" && selectedTool.type !== "text" && selectedTool.type !== "price-label" && selectedTool.type !== "brush" && selectedTool.type !== "highlighter"}
                         onUpdate={() => emitUpdate(true)}
                     />
                 {:else if activeTab === "text"}

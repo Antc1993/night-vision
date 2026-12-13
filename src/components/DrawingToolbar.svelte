@@ -15,6 +15,88 @@
     let flyoutTop = 0;
     let flyoutLeft = 48;
 
+    const lineGroupTools = [
+        "segment", "horizontal", "vertical", "ray", "arrow",
+        "parallel-channel", "flat-channel", "disjoint-channel", "pitchfork"
+    ];
+    const fiboGroupTools = ["fibonacci", "fibo-circle", "fibo-wedge", "fibo-extension"];
+    const shapesGroupTools = ["rectangle", "circle", "ellipse", "arc", "triangle", "brush", "highlighter"];
+    const textGroupTools = ["text", "price-label"];
+    const positionGroupTools = ["long", "short"];
+    const elliottGroupTools = ["elliott-impulse", "elliott-correction", "elliott-triangle", "elliott-double", "elliott-triple"];
+    const cycleGroupTools = ["cyclic-lines", "time-cycles", "sine-line"];
+    const patternGroupTools = [
+        "xabcd", "cypher", "head-shoulders", "abcd", "triangle-pattern", "three-drives",
+        ...elliottGroupTools, ...cycleGroupTools
+    ];
+
+    // Last used sub-tool per group. Kept after drawing so the
+    // group button and its menu still show the last selection.
+    let lastUsed = {
+        line: "segment",
+        fibo: "fibonacci",
+        shapes: "rectangle",
+        gann: "gann-fan",
+        text: "text",
+        position: "long",
+        pattern: "xabcd"
+    };
+
+    $: lineTool = lineGroupTools.includes(activeTool) ? activeTool : lastUsed.line;
+    $: fiboTool = fiboGroupTools.includes(activeTool) ? activeTool : lastUsed.fibo;
+    $: shapesTool = shapesGroupTools.includes(activeTool) ? activeTool : lastUsed.shapes;
+    $: gannTool = activeTool.startsWith("gann-") ? activeTool : lastUsed.gann;
+    $: textTool = textGroupTools.includes(activeTool) ? activeTool : lastUsed.text;
+    $: positionTool = positionGroupTools.includes(activeTool) ? activeTool : lastUsed.position;
+    $: patternTool = patternGroupTools.includes(activeTool) ? activeTool : lastUsed.pattern;
+
+    function selectPatternGroup() {
+        const tool = patternGroupTools.includes(activeTool)
+            ? activeTool : lastUsed.pattern;
+        if (cycleGroupTools.includes(tool)) {
+            selectTool("line", tool);
+        } else {
+            selectTool(tool, "nada");
+        }
+    }
+
+    function getPatternTitle(tool) {
+        switch (tool) {
+            case "xabcd": return $t("tool.patternXabcd");
+            case "cypher": return $t("tool.patternCypher");
+            case "head-shoulders": return $t("tool.patternHeadShoulders");
+            case "abcd": return $t("tool.patternAbcd");
+            case "triangle-pattern": return $t("tool.patternTriangle");
+            case "three-drives": return $t("tool.patternThreeDrives");
+            case "elliott-impulse": return $t("tool.elliottImpulse");
+            case "elliott-correction": return $t("tool.elliottCorrection");
+            case "elliott-triangle": return $t("tool.elliottTriangle");
+            case "elliott-double": return $t("tool.elliottDouble");
+            case "elliott-triple": return $t("tool.elliottTriple");
+            case "cyclic-lines": return $t("tool.cyclicLines");
+            case "time-cycles": return $t("tool.timeCycles");
+            case "sine-line": return $t("tool.sineLine");
+            default: return $t("tool.patterns");
+        }
+    }
+
+    function groupOfTool(tool) {        if (!tool) return null;
+        if (lineGroupTools.includes(tool)) return "line";
+        if (fiboGroupTools.includes(tool)) return "fibo";
+        if (shapesGroupTools.includes(tool)) return "shapes";
+        if (patternGroupTools.includes(tool)) return "pattern";
+        if (tool.startsWith("gann-")) return "gann";
+        if (textGroupTools.includes(tool)) return "text";
+        if (positionGroupTools.includes(tool)) return "position";
+        return null;
+    }
+
+    function rememberTool(tool) {
+        const group = groupOfTool(tool);
+        if (!group) return;
+        lastUsed = { ...lastUsed, [group]: tool };
+    }
+
     events.on("scroll-lock", (locked) => {
         if (!locked) {
             // When tool placement finishes, return toolbar highlight to crosshair
@@ -27,7 +109,7 @@
         let drawings = 0;
         let indicators = 0;
         if (hub && hub.data && hub.data.panes) {
-            const toolTypes = ["RectTool", "TriangleTool", "ParallelChannelTool", "PitchforkTool", "ElliottWaveTool", "GannTool", "CircleTool", "EllipseTool", "ArcTool", "PathTool", "LineTool", "FibonacciRetracementTool", "MeasureTool", "TextTool", "PositionTool"];
+            const toolTypes = ["RectTool", "TriangleTool", "ParallelChannelTool", "PitchforkTool", "ElliottWaveTool", "GannTool", "PatternTool", "CircleTool", "EllipseTool", "ArcTool", "PathTool", "BrushTool", "LineTool", "FibonacciRetracementTool", "MeasureTool", "TextTool", "PositionTool"];
             for (var pane of hub.data.panes) {
                 for (var ov of pane.overlays || []) {
                     if (ov.dataExt) {
@@ -38,10 +120,12 @@
                         if (ov.dataExt.pitchforks) drawings += ov.dataExt.pitchforks.length;
                         if (ov.dataExt.elliottWaves) drawings += ov.dataExt.elliottWaves.length;
                         if (ov.dataExt.ganns) drawings += ov.dataExt.ganns.length;
+                        if (ov.dataExt.patterns) drawings += ov.dataExt.patterns.length;
                         if (ov.dataExt.circles) drawings += ov.dataExt.circles.length;
                         if (ov.dataExt.ellipses) drawings += ov.dataExt.ellipses.length;
                         if (ov.dataExt.arcs) drawings += ov.dataExt.arcs.length;
                         if (ov.dataExt.paths) drawings += ov.dataExt.paths.length;
+                        if (ov.dataExt.brushes) drawings += ov.dataExt.brushes.length;
                         if (ov.dataExt.fibos) drawings += ov.dataExt.fibos.length;
                         if (ov.dataExt.measures) drawings += ov.dataExt.measures.length;
                         if (ov.dataExt.texts) drawings += ov.dataExt.texts.length;
@@ -59,8 +143,10 @@
     $: counts = (openFlyout === "trash" || true) ? getCounts() : { drawings: 0, indicators: 0 };
 
     function selectTool(type, subtype = "nada", flyoutName = null) {
-        activeTool = subtype !== "nada" ? subtype : type;
+        const toolKey = subtype !== "nada" ? subtype : type;
+        activeTool = toolKey;
         openFlyout = null;
+        rememberTool(toolKey);
 
         if (type === "cursor") {
             events.emit("hub:set-drawing-tool", null);
@@ -95,8 +181,12 @@
             events.emit("tool-" + type, "nada");
         } else if (type.startsWith("gann-")) {
             events.emit("tool-" + type, "nada");
+        } else if (patternGroupTools.includes(type)) {
+            events.emit("tool-pattern", type);
         } else if (type === "path") {
             events.emit("tool-path", "nada");
+        } else if (type === "brush" || type === "highlighter") {
+            events.emit("tool-brush", type);
         } else if (type === "text") {
             events.emit("tool-text", "nada");
         } else if (type === "price-label") {
@@ -132,10 +222,11 @@
     }
 
     function selectLineGroup() {
-        if (["parallel-channel", "flat-channel", "disjoint-channel", "pitchfork"].includes(activeTool)) {
-            selectTool(activeTool, "nada");
+        const tool = lineGroupTools.includes(activeTool) ? activeTool : lastUsed.line;
+        if (["segment", "horizontal", "vertical", "ray", "arrow"].includes(tool)) {
+            selectTool("line", tool);
         } else {
-            selectTool("line", "segment");
+            selectTool(tool, "nada");
         }
     }
 
@@ -147,7 +238,7 @@
 
     function clearAllIndicators() {
         if (hub && hub.data && hub.data.panes) {
-            const toolTypes = ["RectTool", "TriangleTool", "ParallelChannelTool", "PitchforkTool", "ElliottWaveTool", "GannTool", "CircleTool", "EllipseTool", "ArcTool", "PathTool", "LineTool", "FibonacciRetracementTool", "MeasureTool", "TextTool", "PositionTool"];
+            const toolTypes = ["RectTool", "TriangleTool", "ParallelChannelTool", "PitchforkTool", "ElliottWaveTool", "GannTool", "PatternTool", "CircleTool", "EllipseTool", "ArcTool", "PathTool", "BrushTool", "LineTool", "FibonacciRetracementTool", "MeasureTool", "TextTool", "PositionTool"];
             if (hub.data.panes[0]) {
                 hub.data.panes[0].overlays = (hub.data.panes[0].overlays || []).filter(
                     ov => ov.main || toolTypes.includes(ov.type)
@@ -201,34 +292,56 @@
     <div class="nvjs-tb-item-wrapper has-arrow">
         <button
             class="nvjs-tb-btn"
-            class:active={activeTool === "segment" || activeTool === "horizontal" || activeTool === "vertical" || activeTool === "ray" || activeTool === "parallel-channel" || activeTool === "flat-channel" || activeTool === "disjoint-channel" || activeTool === "pitchfork"}
+            class:active={lineGroupTools.includes(activeTool)}
             on:click={selectLineGroup}
-            title={activeTool === "parallel-channel" ? $t("tool.parallelChannel") : activeTool === "flat-channel" ? $t("tool.flatChannel") : activeTool === "disjoint-channel" ? $t("tool.disjointChannel") : activeTool === "pitchfork" ? $t("tool.pitchfork") : $t("tool.trendLines")}
+            title={lineTool === "parallel-channel" ? $t("tool.parallelChannel") : lineTool === "flat-channel" ? $t("tool.flatChannel") : lineTool === "disjoint-channel" ? $t("tool.disjointChannel") : lineTool === "pitchfork" ? $t("tool.pitchfork") : lineTool === "horizontal" ? $t("tool.horizontal") : lineTool === "vertical" ? $t("tool.vertical") : lineTool === "ray" ? $t("tool.ray") : lineTool === "arrow" ? $t("tool.arrow") : $t("tool.trendLines")}
         >
-            {#if activeTool === "parallel-channel"}
+            {#if lineTool === "parallel-channel"}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                     <line x1="3" y1="16" x2="21" y2="7"></line>
                     <line x1="3" y1="21" x2="21" y2="12"></line>
                     <circle cx="8" cy="13.3" r="1.6" fill="currentColor"></circle>
                     <circle cx="16" cy="9.3" r="1.6" fill="currentColor"></circle>
                 </svg>
-            {:else if activeTool === "flat-channel"}
+            {:else if lineTool === "flat-channel"}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                     <line x1="3" y1="8" x2="21" y2="8"></line>
                     <line x1="3" y1="21" x2="21" y2="13"></line>
                     <circle cx="8" cy="18.7" r="1.6" fill="currentColor"></circle>
                     <circle cx="16" cy="15" r="1.6" fill="currentColor"></circle>
                 </svg>
-            {:else if activeTool === "disjoint-channel"}
+            {:else if lineTool === "disjoint-channel"}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                     <line x1="3" y1="15" x2="13" y2="9"></line>
                     <line x1="11" y1="21" x2="21" y2="15"></line>
                 </svg>
-            {:else if activeTool === "pitchfork"}
+            {:else if lineTool === "pitchfork"}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                     <line x1="4" y1="20" x2="22" y2="12"></line>
                     <line x1="4" y1="20" x2="22" y2="4"></line>
                     <line x1="4" y1="20" x2="22" y2="20"></line>
+                </svg>
+            {:else if lineTool === "vertical"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="12" y1="2" x2="12" y2="22"></line>
+                    <circle cx="12" cy="12" r="2" fill="currentColor"></circle>
+                </svg>
+            {:else if lineTool === "horizontal"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="2" y1="12" x2="22" y2="12"></line>
+                    <circle cx="12" cy="12" r="2" fill="currentColor"></circle>
+                </svg>
+            {:else if lineTool === "ray"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="4" y1="20" x2="20" y2="4"></line>
+                    <circle cx="4" cy="20" r="2" fill="currentColor"></circle>
+                    <polyline points="14,4 20,4 20,10"></polyline>
+                </svg>
+            {:else if lineTool === "arrow"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="4" y1="20" x2="19" y2="5"></line>
+                    <circle cx="4" cy="20" r="2" fill="currentColor"></circle>
+                    <path d="M21 3l-8 1.8L19.2 12z" fill="currentColor" stroke="none"></path>
                 </svg>
             {:else}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -251,9 +364,10 @@
 
         {#if openFlyout === "line"}
             <div class="nvjs-tb-flyout">
+                <div class="nvjs-tb-flyout-header">{$t("group.lines")}</div>
                 <button
                     class="nvjs-tb-flyout-item"
-                    class:selected={activeTool === "segment"}
+                    class:selected={lineTool === "segment"}
                     on:click={() => selectTool("line", "segment")}
                 >
                     <span class="nvjs-flyout-icon">
@@ -267,7 +381,7 @@
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
-                    class:selected={activeTool === "horizontal"}
+                    class:selected={lineTool === "horizontal"}
                     on:click={() => selectTool("line", "horizontal")}
                 >
                     <span class="nvjs-flyout-icon">
@@ -280,7 +394,7 @@
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
-                    class:selected={activeTool === "vertical"}
+                    class:selected={lineTool === "vertical"}
                     on:click={() => selectTool("line", "vertical")}
                 >
                     <span class="nvjs-flyout-icon">
@@ -293,7 +407,7 @@
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
-                    class:selected={activeTool === "ray"}
+                    class:selected={lineTool === "ray"}
                     on:click={() => selectTool("line", "ray")}
                 >
                     <span class="nvjs-flyout-icon">
@@ -307,7 +421,21 @@
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
-                    class:selected={activeTool === "parallel-channel"}
+                    class:selected={lineTool === "arrow"}
+                    on:click={() => selectTool("line", "arrow")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="4" y1="20" x2="19" y2="5"></line>
+                            <circle cx="4" cy="20" r="2" fill="currentColor"></circle>
+                            <path d="M21 3l-8 1.8L19.2 12z" fill="currentColor" stroke="none"></path>
+                        </svg>
+                    </span>
+                    <span>{$t("tool.arrow")}</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={lineTool === "parallel-channel"}
                     on:click={() => selectTool("parallel-channel", "nada")}
                 >
                     <span class="nvjs-flyout-icon">
@@ -322,7 +450,7 @@
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
-                    class:selected={activeTool === "flat-channel"}
+                    class:selected={lineTool === "flat-channel"}
                     on:click={() => selectTool("flat-channel", "nada")}
                 >
                     <span class="nvjs-flyout-icon">
@@ -337,7 +465,7 @@
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
-                    class:selected={activeTool === "disjoint-channel"}
+                    class:selected={lineTool === "disjoint-channel"}
                     on:click={() => selectTool("disjoint-channel", "nada")}
                 >
                     <span class="nvjs-flyout-icon">
@@ -350,7 +478,7 @@
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
-                    class:selected={activeTool === "pitchfork"}
+                    class:selected={lineTool === "pitchfork"}
                     on:click={() => selectTool("pitchfork", "nada")}
                 >
                     <span class="nvjs-flyout-icon">
@@ -370,18 +498,18 @@
     <div class="nvjs-tb-item-wrapper has-arrow">
         <button
             class="nvjs-tb-btn"
-            class:active={["fibonacci", "fibo-circle", "fibo-wedge", "fibo-extension"].includes(activeTool)}
-            on:click={() => selectTool(["fibo-circle", "fibo-wedge", "fibo-extension"].includes(activeTool) ? activeTool : "fibonacci", "nada")}
-            title={activeTool === "fibo-circle" ? $t("tool.fibCircle") : activeTool === "fibo-wedge" ? $t("tool.fibWedge") : activeTool === "fibo-extension" ? $t("tool.fibExtension") : $t("tool.fibRetracement")}
+            class:active={fiboGroupTools.includes(activeTool)}
+            on:click={() => selectTool(fiboTool, "nada")}
+            title={fiboTool === "fibo-circle" ? $t("tool.fibCircle") : fiboTool === "fibo-wedge" ? $t("tool.fibWedge") : fiboTool === "fibo-extension" ? $t("tool.fibExtension") : $t("tool.fibRetracement")}
         >
-            {#if activeTool === "fibo-circle"}
+            {#if fiboTool === "fibo-circle"}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                     <circle cx="12" cy="12" r="9"></circle>
                     <circle cx="12" cy="12" r="5"></circle>
                     <circle cx="12" cy="12" r="1.5" fill="currentColor"></circle>
                     <line x1="12" y1="12" x2="21" y2="12" stroke-dasharray="2 1.5"></line>
                 </svg>
-            {:else if activeTool === "fibo-wedge"}
+            {:else if fiboTool === "fibo-wedge"}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                     <path d="M4 20 L20 20"></path>
                     <path d="M4 20 L16 5"></path>
@@ -389,7 +517,7 @@
                     <path d="M16 20 A 12 12 0 0 0 11.5 10"></path>
                     <circle cx="4" cy="20" r="1.5" fill="currentColor"></circle>
                 </svg>
-            {:else if activeTool === "fibo-extension"}
+            {:else if fiboTool === "fibo-extension"}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                     <polyline points="4,18 10,8 15,14"></polyline>
                     <line x1="15" y1="5" x2="22" y2="5"></line>
@@ -419,9 +547,10 @@
 
         {#if openFlyout === "fibo-group"}
             <div class="nvjs-tb-flyout">
+                <div class="nvjs-tb-flyout-header">{$t("group.fibonacci")}</div>
                 <button
                     class="nvjs-tb-flyout-item"
-                    class:selected={activeTool === "fibonacci" || !["fibo-circle", "fibo-wedge"].includes(activeTool)}
+                    class:selected={fiboTool === "fibonacci"}
                     on:click={() => selectTool("fibonacci", "nada")}
                 >
                     <span class="nvjs-flyout-icon">
@@ -437,7 +566,7 @@
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
-                    class:selected={activeTool === "fibo-circle"}
+                    class:selected={fiboTool === "fibo-circle"}
                     on:click={() => selectTool("fibo-circle", "nada")}
                 >
                     <span class="nvjs-flyout-icon">
@@ -452,7 +581,7 @@
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
-                    class:selected={activeTool === "fibo-wedge"}
+                    class:selected={fiboTool === "fibo-wedge"}
                     on:click={() => selectTool("fibo-wedge", "nada")}
                 >
                     <span class="nvjs-flyout-icon">
@@ -468,7 +597,7 @@
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
-                    class:selected={activeTool === "fibo-extension"}
+                    class:selected={fiboTool === "fibo-extension"}
                     on:click={() => selectTool("fibo-extension", "nada")}
                 >
                     <span class="nvjs-flyout-icon">
@@ -489,23 +618,35 @@
     <div class="nvjs-tb-item-wrapper has-arrow">
         <button
             class="nvjs-tb-btn"
-            class:active={["rectangle", "circle", "ellipse", "arc", "triangle"].includes(activeTool)}
-            on:click={() => selectTool(["circle", "ellipse", "arc", "triangle"].includes(activeTool) ? activeTool : "rectangle", "nada")}
-            title={$t("tool.shapes")}
+            class:active={shapesGroupTools.includes(activeTool)}
+            on:click={() => selectTool(shapesTool, "nada")}
+            title={shapesTool === "brush" ? $t("tool.brush") : shapesTool === "highlighter" ? $t("tool.highlighter") : $t("tool.shapes")}
         >
-            {#if activeTool === "triangle"}
+            {#if shapesTool === "brush"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M15 3l6 6-9 9H6v-6l9-9z"></path>
+                    <line x1="13" y1="5" x2="19" y2="11"></line>
+                    <path d="M6 18c-1.7 0-3-1.3-3-3 1.8 0 3 .8 3 3z"></path>
+                </svg>
+            {:else if shapesTool === "highlighter"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 14l-3 3v3h3l3-3"></path>
+                    <path d="M13 4l7 7-6.5 6.5a2 2 0 0 1-2.8 0l-4.2-4.2a2 2 0 0 1 0-2.8L13 4z"></path>
+                    <line x1="12" y1="5" x2="19" y2="12"></line>
+                </svg>
+            {:else if shapesTool === "triangle"}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <polygon points="12,4 21,20 3,20"></polygon>
                 </svg>
-            {:else if activeTool === "circle"}
+            {:else if shapesTool === "circle"}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="12" cy="12" r="8"></circle>
                 </svg>
-            {:else if activeTool === "ellipse"}
+            {:else if shapesTool === "ellipse"}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <ellipse cx="12" cy="12" rx="9" ry="5"></ellipse>
                 </svg>
-            {:else if activeTool === "arc"}
+            {:else if shapesTool === "arc"}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M4 17 A 9 9 0 0 1 20 17"></path>
                     <circle cx="4" cy="17" r="1.5" fill="currentColor"></circle>
@@ -531,9 +672,40 @@
 
         {#if openFlyout === "shapes"}
             <div class="nvjs-tb-flyout">
+                <div class="nvjs-tb-flyout-header">{$t("group.brushes")}</div>
                 <button
                     class="nvjs-tb-flyout-item"
-                    class:selected={activeTool === "rectangle"}
+                    class:selected={shapesTool === "brush"}
+                    on:click={() => selectTool("brush", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M15 3l6 6-9 9H6v-6l9-9z"></path>
+                            <line x1="13" y1="5" x2="19" y2="11"></line>
+                            <path d="M6 18c-1.7 0-3-1.3-3-3 1.8 0 3 .8 3 3z"></path>
+                        </svg>
+                    </span>
+                    <span>{$t("tool.brush")}</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={shapesTool === "highlighter"}
+                    on:click={() => selectTool("highlighter", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M9 14l-3 3v3h3l3-3"></path>
+                            <path d="M13 4l7 7-6.5 6.5a2 2 0 0 1-2.8 0l-4.2-4.2a2 2 0 0 1 0-2.8L13 4z"></path>
+                            <line x1="12" y1="5" x2="19" y2="12"></line>
+                        </svg>
+                    </span>
+                    <span>{$t("tool.highlighter")}</span>
+                </button>
+                <div class="nvjs-tb-flyout-divider"></div>
+                <div class="nvjs-tb-flyout-header">{$t("group.shapes")}</div>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={shapesTool === "rectangle"}
                     on:click={() => selectTool("rectangle", "nada")}
                 >
                     <span class="nvjs-flyout-icon">
@@ -545,7 +717,7 @@
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
-                    class:selected={activeTool === "circle"}
+                    class:selected={shapesTool === "circle"}
                     on:click={() => selectTool("circle", "nada")}
                 >
                     <span class="nvjs-flyout-icon">
@@ -557,7 +729,7 @@
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
-                    class:selected={activeTool === "ellipse"}
+                    class:selected={shapesTool === "ellipse"}
                     on:click={() => selectTool("ellipse", "nada")}
                 >
                     <span class="nvjs-flyout-icon">
@@ -569,7 +741,7 @@
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
-                    class:selected={activeTool === "arc"}
+                    class:selected={shapesTool === "arc"}
                     on:click={() => selectTool("arc", "nada")}
                 >
                     <span class="nvjs-flyout-icon">
@@ -584,7 +756,7 @@
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
-                    class:selected={activeTool === "triangle"}
+                    class:selected={shapesTool === "triangle"}
                     on:click={() => selectTool("triangle", "nada")}
                 >
                     <span class="nvjs-flyout-icon">
@@ -598,111 +770,45 @@
         {/if}
     </div>
 
-    <!-- 4b. Elliott Waves (Impulse, Correction, Triangle, Double, Triple) -->
-    <div class="nvjs-tb-item-wrapper has-arrow">
-        <button
-            class="nvjs-tb-btn"
-            class:active={activeTool.startsWith("elliott-")}
-            on:click={() => selectTool(activeTool.startsWith("elliott-") ? activeTool : "elliott-impulse", "nada")}
-            title={activeTool === "elliott-correction" ? $t("tool.elliottCorrection") : activeTool === "elliott-triangle" ? $t("tool.elliottTriangle") : activeTool === "elliott-double" ? $t("tool.elliottDouble") : activeTool === "elliott-triple" ? $t("tool.elliottTriple") : activeTool === "elliott-impulse" ? $t("tool.elliottImpulse") : $t("tool.elliott")}
-        >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <polyline points="3,18 7,7 11,14 16,4 21,11"></polyline>
-                <circle cx="7" cy="7" r="1.4" fill="currentColor"></circle>
-                <circle cx="11" cy="14" r="1.4" fill="currentColor"></circle>
-                <circle cx="16" cy="4" r="1.4" fill="currentColor"></circle>
-            </svg>
-        </button>
-        <button
-            class="nvjs-tb-arrow-btn"
-            class:active={openFlyout === "elliott-group"}
-            on:click={(e) => toggleFlyout("elliott-group", e)}
-            title={$t("tool.elliott")}
-        >
-            <svg width="7" height="7" viewBox="0 0 24 24" fill="currentColor">
-                <polygon points="0,0 24,12 0,24"></polygon>
-            </svg>
-        </button>
-
-        {#if openFlyout === "elliott-group"}
-            <div class="nvjs-tb-flyout">
-                <button
-                    class="nvjs-tb-flyout-item"
-                    class:selected={activeTool === "elliott-impulse"}
-                    on:click={() => selectTool("elliott-impulse", "nada")}
-                >
-                    <span class="nvjs-flyout-icon">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                            <polyline points="3,18 7,7 11,14 16,4 21,11"></polyline>
-                        </svg>
-                    </span>
-                    <span>{$t("tool.elliottImpulseShort")}</span>
-                </button>
-                <button
-                    class="nvjs-tb-flyout-item"
-                    class:selected={activeTool === "elliott-correction"}
-                    on:click={() => selectTool("elliott-correction", "nada")}
-                >
-                    <span class="nvjs-flyout-icon">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                            <polyline points="3,8 9,17 15,9 21,16"></polyline>
-                        </svg>
-                    </span>
-                    <span>{$t("tool.elliottCorrectionShort")}</span>
-                </button>
-                <button
-                    class="nvjs-tb-flyout-item"
-                    class:selected={activeTool === "elliott-triangle"}
-                    on:click={() => selectTool("elliott-triangle", "nada")}
-                >
-                    <span class="nvjs-flyout-icon">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                            <polyline points="3,16 8,7 13,15 17,8 21,14"></polyline>
-                        </svg>
-                    </span>
-                    <span>{$t("tool.elliottTriangleShort")}</span>
-                </button>
-                <button
-                    class="nvjs-tb-flyout-item"
-                    class:selected={activeTool === "elliott-double"}
-                    on:click={() => selectTool("elliott-double", "nada")}
-                >
-                    <span class="nvjs-flyout-icon">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                            <polyline points="3,7 8,16 13,8 21,17"></polyline>
-                        </svg>
-                    </span>
-                    <span>{$t("tool.elliottDoubleShort")}</span>
-                </button>
-                <button
-                    class="nvjs-tb-flyout-item"
-                    class:selected={activeTool === "elliott-triple"}
-                    on:click={() => selectTool("elliott-triple", "nada")}
-                >
-                    <span class="nvjs-flyout-icon">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                            <polyline points="2,7 6,15 10,8 14,16 18,8 22,15"></polyline>
-                        </svg>
-                    </span>
-                    <span>{$t("tool.elliottTripleShort")}</span>
-                </button>
-            </div>
-        {/if}
-    </div>
-
     <!-- 4c. Gann Tools (Fan, Box, Square, Square Fixed) -->
     <div class="nvjs-tb-item-wrapper has-arrow">
         <button
             class="nvjs-tb-btn"
             class:active={activeTool.startsWith("gann-")}
-            on:click={() => selectTool(activeTool.startsWith("gann-") ? activeTool : "gann-fan", "nada")}
-            title={activeTool === "gann-box" ? $t("tool.gannBox") : activeTool === "gann-square" ? $t("tool.gannGrid") : activeTool === "gann-square-free" ? $t("tool.gannSquare") : activeTool === "gann-square-fixed" ? $t("tool.gannSquareFixed") : activeTool === "gann-fan" ? $t("tool.gannFan") : $t("tool.gann")}
+            on:click={() => selectTool(gannTool, "nada")}
+            title={gannTool === "gann-box" ? $t("tool.gannBox") : gannTool === "gann-square" ? $t("tool.gannGrid") : gannTool === "gann-square-free" ? $t("tool.gannSquare") : gannTool === "gann-square-fixed" ? $t("tool.gannSquareFixed") : gannTool === "gann-fan" ? $t("tool.gannFan") : $t("tool.gann")}
         >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <line x1="3" y1="21" x2="22" y2="13"></line>
-                <line x1="3" y1="21" x2="22" y2="6"></line>
-                <line x1="3" y1="21" x2="18" y2="2"></line>
-            </svg>
+            {#if gannTool === "gann-square"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <rect x="3" y="4" width="18" height="16"></rect>
+                    <line x1="3" y1="12" x2="21" y2="12"></line>
+                    <line x1="12" y1="4" x2="12" y2="20"></line>
+                </svg>
+            {:else if gannTool === "gann-square-free"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <rect x="3" y="4" width="18" height="16"></rect>
+                    <line x1="3" y1="4" x2="21" y2="20"></line>
+                    <path d="M3 20 A 18 16 0 0 0 15 4"></path>
+                </svg>
+            {:else if gannTool === "gann-square-fixed"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <rect x="4" y="4" width="16" height="16"></rect>
+                    <line x1="4" y1="4" x2="20" y2="20"></line>
+                </svg>
+            {:else if gannTool === "gann-box"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <rect x="3" y="4" width="18" height="16"></rect>
+                    <line x1="3" y1="12" x2="21" y2="12"></line>
+                    <line x1="12" y1="4" x2="12" y2="20"></line>
+                    <line x1="3" y1="4" x2="21" y2="20"></line>
+                </svg>
+            {:else}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <line x1="3" y1="21" x2="22" y2="13"></line>
+                    <line x1="3" y1="21" x2="22" y2="6"></line>
+                    <line x1="3" y1="21" x2="18" y2="2"></line>
+                </svg>
+            {/if}
         </button>
         <button
             class="nvjs-tb-arrow-btn"
@@ -717,9 +823,10 @@
 
         {#if openFlyout === "gann-group"}
             <div class="nvjs-tb-flyout">
+                <div class="nvjs-tb-flyout-header">{$t("group.gann")}</div>
                 <button
                     class="nvjs-tb-flyout-item"
-                    class:selected={activeTool === "gann-fan"}
+                    class:selected={gannTool === "gann-fan"}
                     on:click={() => selectTool("gann-fan", "nada")}
                 >
                     <span class="nvjs-flyout-icon">
@@ -733,7 +840,7 @@
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
-                    class:selected={activeTool === "gann-square"}
+                    class:selected={gannTool === "gann-square"}
                     on:click={() => selectTool("gann-square", "nada")}
                 >
                     <span class="nvjs-flyout-icon">
@@ -747,7 +854,7 @@
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
-                    class:selected={activeTool === "gann-square-free"}
+                    class:selected={gannTool === "gann-square-free"}
                     on:click={() => selectTool("gann-square-free", "nada")}
                 >
                     <span class="nvjs-flyout-icon">
@@ -761,7 +868,7 @@
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
-                    class:selected={activeTool === "gann-square-fixed"}
+                    class:selected={gannTool === "gann-square-fixed"}
                     on:click={() => selectTool("gann-square-fixed", "nada")}
                 >
                     <span class="nvjs-flyout-icon">
@@ -771,6 +878,341 @@
                         </svg>
                     </span>
                     <span>{$t("tool.gannSquareFixed")}</span>
+                </button>
+            </div>
+        {/if}
+    </div>
+
+    <!-- 4d. Chart patterns (XABCD, Cypher, Head & Shoulders, ABCD, Triangle, Three Drives) -->
+    <div class="nvjs-tb-item-wrapper has-arrow">
+        <button
+            class="nvjs-tb-btn"
+            class:active={patternGroupTools.includes(activeTool)}
+            on:click={selectPatternGroup}
+            title={getPatternTitle(patternTool)}
+        >
+            {#if patternTool === "cypher"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="3,18 6,8 10,15 15,6 21,13"></polyline>
+                    <circle cx="3" cy="18" r="1.4" fill="currentColor"></circle>
+                    <circle cx="10" cy="15" r="1.4" fill="currentColor"></circle>
+                    <circle cx="21" cy="13" r="1.4" fill="currentColor"></circle>
+                </svg>
+            {:else if patternTool === "head-shoulders"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="2,15 5,9 8,16 12,5 16,16 19,9 22,15"></polyline>
+                    <circle cx="5" cy="9" r="1.3" fill="currentColor"></circle>
+                    <circle cx="12" cy="5" r="1.3" fill="currentColor"></circle>
+                    <circle cx="19" cy="9" r="1.3" fill="currentColor"></circle>
+                </svg>
+            {:else if patternTool === "abcd"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="4,18 9,7 15,15 21,5"></polyline>
+                    <circle cx="4" cy="18" r="1.4" fill="currentColor"></circle>
+                    <circle cx="9" cy="7" r="1.4" fill="currentColor"></circle>
+                    <circle cx="15" cy="15" r="1.4" fill="currentColor"></circle>
+                </svg>
+            {:else if patternTool === "triangle-pattern"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="4,19 20,19 12,5"></polygon>
+                    <line x1="8" y1="19" x2="12" y2="12"></line>
+                    <line x1="16" y1="19" x2="12" y2="12"></line>
+                </svg>
+            {:else if patternTool === "three-drives"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="2,17 6,7 9,14 13,5 16,13 20,3"></polyline>
+                    <circle cx="6" cy="7" r="1.3" fill="currentColor"></circle>
+                    <circle cx="13" cy="5" r="1.3" fill="currentColor"></circle>
+                    <circle cx="20" cy="3" r="1.3" fill="currentColor"></circle>
+                </svg>
+            {:else if patternTool === "elliott-impulse"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <polyline points="3,18 7,7 11,14 16,4 21,11"></polyline>
+                    <circle cx="7" cy="7" r="1.4" fill="currentColor"></circle>
+                    <circle cx="11" cy="14" r="1.4" fill="currentColor"></circle>
+                    <circle cx="16" cy="4" r="1.4" fill="currentColor"></circle>
+                </svg>
+            {:else if patternTool === "elliott-correction"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <polyline points="3,8 9,17 15,9 21,16"></polyline>
+                    <circle cx="9" cy="17" r="1.4" fill="currentColor"></circle>
+                    <circle cx="15" cy="9" r="1.4" fill="currentColor"></circle>
+                </svg>
+            {:else if patternTool === "elliott-triangle"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <polyline points="3,16 8,7 13,15 17,8 21,14"></polyline>
+                    <circle cx="8" cy="7" r="1.4" fill="currentColor"></circle>
+                    <circle cx="13" cy="15" r="1.4" fill="currentColor"></circle>
+                    <circle cx="17" cy="8" r="1.4" fill="currentColor"></circle>
+                </svg>
+            {:else if patternTool === "elliott-double"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <polyline points="3,7 8,16 13,8 21,17"></polyline>
+                    <circle cx="8" cy="16" r="1.4" fill="currentColor"></circle>
+                    <circle cx="13" cy="8" r="1.4" fill="currentColor"></circle>
+                </svg>
+            {:else if patternTool === "elliott-triple"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <polyline points="2,7 6,15 10,8 14,16 18,8 22,15"></polyline>
+                    <circle cx="6" cy="15" r="1.3" fill="currentColor"></circle>
+                    <circle cx="10" cy="8" r="1.3" fill="currentColor"></circle>
+                    <circle cx="14" cy="16" r="1.3" fill="currentColor"></circle>
+                    <circle cx="18" cy="8" r="1.3" fill="currentColor"></circle>
+                </svg>
+            {:else if patternTool === "cyclic-lines"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                    <line x1="5" y1="4" x2="5" y2="20"></line>
+                    <line x1="12" y1="4" x2="12" y2="20"></line>
+                    <line x1="19" y1="4" x2="19" y2="20"></line>
+                </svg>
+            {:else if patternTool === "time-cycles"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <circle cx="12" cy="12" r="5"></circle>
+                    <circle cx="12" cy="12" r="1.5" fill="currentColor"></circle>
+                </svg>
+            {:else if patternTool === "sine-line"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                    <path d="M2 12c2.5-7 5-7 7.5 0s5 7 7.5 0 3.5-6 5-3"></path>
+                </svg>
+            {:else}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="3,18 7,9 11,14 16,7 21,12"></polyline>
+                    <circle cx="3" cy="18" r="1.4" fill="currentColor"></circle>
+                    <circle cx="7" cy="9" r="1.4" fill="currentColor"></circle>
+                    <circle cx="11" cy="14" r="1.4" fill="currentColor"></circle>
+                    <circle cx="16" cy="7" r="1.4" fill="currentColor"></circle>
+                    <circle cx="21" cy="12" r="1.4" fill="currentColor"></circle>
+                </svg>
+            {/if}
+        </button>
+        <button
+            class="nvjs-tb-arrow-btn"
+            class:active={openFlyout === "pattern-group"}
+            on:click={(e) => toggleFlyout("pattern-group", e)}
+            title={$t("tool.patterns")}
+        >
+            <svg width="7" height="7" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="0,0 24,12 0,24"></polygon>
+            </svg>
+        </button>
+
+        {#if openFlyout === "pattern-group"}
+            <div class="nvjs-tb-flyout">
+                <div class="nvjs-tb-flyout-header">{$t("group.patterns")}</div>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={patternTool === "xabcd"}
+                    on:click={() => selectTool("xabcd", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="3,18 7,9 11,14 16,7 21,12"></polyline>
+                            <circle cx="3" cy="18" r="1.4" fill="currentColor"></circle>
+                            <circle cx="7" cy="9" r="1.4" fill="currentColor"></circle>
+                            <circle cx="11" cy="14" r="1.4" fill="currentColor"></circle>
+                            <circle cx="16" cy="7" r="1.4" fill="currentColor"></circle>
+                            <circle cx="21" cy="12" r="1.4" fill="currentColor"></circle>
+                        </svg>
+                    </span>
+                    <span>{$t("tool.patternXabcd")}</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={patternTool === "cypher"}
+                    on:click={() => selectTool("cypher", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="3,18 6,8 10,15 15,6 21,13"></polyline>
+                            <circle cx="3" cy="18" r="1.4" fill="currentColor"></circle>
+                            <circle cx="6" cy="8" r="1.4" fill="currentColor"></circle>
+                            <circle cx="10" cy="15" r="1.4" fill="currentColor"></circle>
+                            <circle cx="15" cy="6" r="1.4" fill="currentColor"></circle>
+                            <circle cx="21" cy="13" r="1.4" fill="currentColor"></circle>
+                        </svg>
+                    </span>
+                    <span>{$t("tool.patternCypher")}</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={patternTool === "head-shoulders"}
+                    on:click={() => selectTool("head-shoulders", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="2,15 5,9 8,16 12,5 16,16 19,9 22,15"></polyline>
+                            <circle cx="5" cy="9" r="1.3" fill="currentColor"></circle>
+                            <circle cx="12" cy="5" r="1.3" fill="currentColor"></circle>
+                            <circle cx="19" cy="9" r="1.3" fill="currentColor"></circle>
+                        </svg>
+                    </span>
+                    <span>{$t("tool.patternHeadShoulders")}</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={patternTool === "abcd"}
+                    on:click={() => selectTool("abcd", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="4,18 9,7 15,15 21,5"></polyline>
+                            <circle cx="4" cy="18" r="1.4" fill="currentColor"></circle>
+                            <circle cx="9" cy="7" r="1.4" fill="currentColor"></circle>
+                            <circle cx="15" cy="15" r="1.4" fill="currentColor"></circle>
+                            <circle cx="21" cy="5" r="1.4" fill="currentColor"></circle>
+                        </svg>
+                    </span>
+                    <span>{$t("tool.patternAbcd")}</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={patternTool === "triangle-pattern"}
+                    on:click={() => selectTool("triangle-pattern", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <polygon points="4,19 20,19 12,5"></polygon>
+                            <line x1="8" y1="19" x2="12" y2="12"></line>
+                            <line x1="16" y1="19" x2="12" y2="12"></line>
+                        </svg>
+                    </span>
+                    <span>{$t("tool.patternTriangle")}</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={patternTool === "three-drives"}
+                    on:click={() => selectTool("three-drives", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="2,17 6,7 9,14 13,5 16,13 20,3"></polyline>
+                            <circle cx="6" cy="7" r="1.3" fill="currentColor"></circle>
+                            <circle cx="13" cy="5" r="1.3" fill="currentColor"></circle>
+                            <circle cx="20" cy="3" r="1.3" fill="currentColor"></circle>
+                        </svg>
+                    </span>
+                    <span>{$t("tool.patternThreeDrives")}</span>
+                </button>
+
+                <div class="nvjs-tb-flyout-divider"></div>
+                <div class="nvjs-tb-flyout-header">{$t("group.elliott")}</div>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={patternTool === "elliott-impulse"}
+                    on:click={() => selectTool("elliott-impulse", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <polyline points="3,18 7,7 11,14 16,4 21,11"></polyline>
+                            <circle cx="7" cy="7" r="1.3" fill="currentColor"></circle>
+                            <circle cx="11" cy="14" r="1.3" fill="currentColor"></circle>
+                            <circle cx="16" cy="4" r="1.3" fill="currentColor"></circle>
+                        </svg>
+                    </span>
+                    <span>{$t("tool.elliottImpulseShort")}</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={patternTool === "elliott-correction"}
+                    on:click={() => selectTool("elliott-correction", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <polyline points="3,8 9,17 15,9 21,16"></polyline>
+                            <circle cx="9" cy="17" r="1.3" fill="currentColor"></circle>
+                            <circle cx="15" cy="9" r="1.3" fill="currentColor"></circle>
+                        </svg>
+                    </span>
+                    <span>{$t("tool.elliottCorrectionShort")}</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={patternTool === "elliott-triangle"}
+                    on:click={() => selectTool("elliott-triangle", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <polyline points="3,16 8,7 13,15 17,8 21,14"></polyline>
+                            <circle cx="8" cy="7" r="1.3" fill="currentColor"></circle>
+                            <circle cx="13" cy="15" r="1.3" fill="currentColor"></circle>
+                            <circle cx="17" cy="8" r="1.3" fill="currentColor"></circle>
+                        </svg>
+                    </span>
+                    <span>{$t("tool.elliottTriangleShort")}</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={patternTool === "elliott-double"}
+                    on:click={() => selectTool("elliott-double", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <polyline points="3,7 8,16 13,8 21,17"></polyline>
+                            <circle cx="8" cy="16" r="1.3" fill="currentColor"></circle>
+                            <circle cx="13" cy="8" r="1.3" fill="currentColor"></circle>
+                        </svg>
+                    </span>
+                    <span>{$t("tool.elliottDoubleShort")}</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={patternTool === "elliott-triple"}
+                    on:click={() => selectTool("elliott-triple", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <polyline points="2,7 6,15 10,8 14,16 18,8 22,15"></polyline>
+                            <circle cx="6" cy="15" r="1.2" fill="currentColor"></circle>
+                            <circle cx="10" cy="8" r="1.2" fill="currentColor"></circle>
+                            <circle cx="14" cy="16" r="1.2" fill="currentColor"></circle>
+                            <circle cx="18" cy="8" r="1.2" fill="currentColor"></circle>
+                        </svg>
+                    </span>
+                    <span>{$t("tool.elliottTripleShort")}</span>
+                </button>
+
+                <div class="nvjs-tb-flyout-divider"></div>
+                <div class="nvjs-tb-flyout-header">{$t("group.cycles")}</div>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={patternTool === "cyclic-lines"}
+                    on:click={() => selectTool("line", "cyclic-lines")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                            <line x1="5" y1="4" x2="5" y2="20"></line>
+                            <line x1="12" y1="4" x2="12" y2="20"></line>
+                            <line x1="19" y1="4" x2="19" y2="20"></line>
+                        </svg>
+                    </span>
+                    <span>{$t("tool.cyclicLines")}</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={patternTool === "time-cycles"}
+                    on:click={() => selectTool("line", "time-cycles")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <circle cx="12" cy="12" r="9"></circle>
+                            <circle cx="12" cy="12" r="5"></circle>
+                            <circle cx="12" cy="12" r="1.5" fill="currentColor"></circle>
+                        </svg>
+                    </span>
+                    <span>{$t("tool.timeCycles")}</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={patternTool === "sine-line"}
+                    on:click={() => selectTool("line", "sine-line")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                            <path d="M2 12c2.5-7 5-7 7.5 0s5 7 7.5 0 3.5-6 5-3"></path>
+                        </svg>
+                    </span>
+                    <span>{$t("tool.sineLine")}</span>
                 </button>
             </div>
         {/if}
@@ -799,11 +1241,11 @@
     <div class="nvjs-tb-item-wrapper has-arrow">
         <button
             class="nvjs-tb-btn"
-            class:active={activeTool === "text" || activeTool === "price-label"}
-            on:click={() => selectTool(activeTool === "price-label" ? "price-label" : "text", "nada")}
-            title={activeTool === "price-label" ? $t("tool.priceLabel") : $t("tool.text")}
+            class:active={textGroupTools.includes(activeTool)}
+            on:click={() => selectTool(textTool, "nada")}
+            title={textTool === "price-label" ? $t("tool.priceLabel") : $t("tool.text")}
         >
-            {#if activeTool === "price-label"}
+            {#if textTool === "price-label"}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
                     <line x1="8" y1="9" x2="16" y2="9"></line>
@@ -826,9 +1268,10 @@
 
         {#if openFlyout === "text-group"}
             <div class="nvjs-tb-flyout">
+                <div class="nvjs-tb-flyout-header">{$t("group.text")}</div>
                 <button
                     class="nvjs-tb-flyout-item"
-                    class:selected={activeTool === "text"}
+                    class:selected={textTool === "text"}
                     on:click={() => selectTool("text", "nada")}
                 >
                     <span class="nvjs-flyout-icon">
@@ -838,7 +1281,7 @@
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
-                    class:selected={activeTool === "price-label"}
+                    class:selected={textTool === "price-label"}
                     on:click={() => selectTool("price-label", "nada")}
                 >
                     <span class="nvjs-flyout-icon">
@@ -858,27 +1301,27 @@
     <div class="nvjs-tb-item-wrapper has-arrow">
         <button
             class="nvjs-tb-btn"
-            class:active={activeTool === "long" || activeTool === "short"}
-            on:click={() => selectTool(activeTool === "short" ? "short" : "long", activeTool === "short" ? "short" : "long")}
-            title={activeTool === "short" ? $t("tool.short") : $t("tool.long")}
+            class:active={positionGroupTools.includes(activeTool)}
+            on:click={() => selectTool(positionTool, positionTool)}
+            title={positionTool === "short" ? $t("tool.short") : $t("tool.long")}
         >
-            {#if activeTool === "short"}
-                <!-- Posición Corta: Stop Loss arriba (rojo) / Take Profit abajo (verde) con flecha bajista -->
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                    <path d="M3 12V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v6H3z" fill="#f23645"></path>
-                    <path d="M3 12h18v6a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-6z" fill="#089981"></path>
-                    <line x1="3" y1="12" x2="21" y2="12" stroke="#ffffff" stroke-width="1.5"></line>
-                    <path d="M12 18.5l-3.5-4h7L12 18.5z" fill="#ffffff"></path>
-                    <rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1"></rect>
+            {#if positionTool === "short"}
+                <!-- Posición corta: barras de posición con flecha descendente -->
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2.5" y="4" width="15" height="6" rx="1"></rect>
+                    <rect x="2.5" y="14" width="15" height="6" rx="1"></rect>
+                    <line x1="2.5" y1="12" x2="17.5" y2="12"></line>
+                    <path d="M20.5 8.5V16"></path>
+                    <path d="M18 13.5l2.5 2.5 2.5-2.5"></path>
                 </svg>
             {:else}
-                <!-- Posición Larga: Take Profit arriba (verde) con flecha alcista / Stop Loss abajo (rojo) -->
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                    <path d="M3 12V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v6H3z" fill="#089981"></path>
-                    <path d="M3 12h18v6a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-6z" fill="#f23645"></path>
-                    <line x1="3" y1="12" x2="21" y2="12" stroke="#ffffff" stroke-width="1.5"></line>
-                    <path d="M12 5.5l-3.5 4h7L12 5.5z" fill="#ffffff"></path>
-                    <rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1"></rect>
+                <!-- Posición larga: barras de posición con flecha ascendente -->
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2.5" y="4" width="15" height="6" rx="1"></rect>
+                    <rect x="2.5" y="14" width="15" height="6" rx="1"></rect>
+                    <line x1="2.5" y1="12" x2="17.5" y2="12"></line>
+                    <path d="M20.5 15.5V8"></path>
+                    <path d="M18 10.5L20.5 8l2.5 2.5"></path>
                 </svg>
             {/if}
         </button>
@@ -895,34 +1338,35 @@
 
         {#if openFlyout === "position"}
             <div class="nvjs-tb-flyout">
+                <div class="nvjs-tb-flyout-header">{$t("group.positions")}</div>
                 <button
                     class="nvjs-tb-flyout-item"
-                    class:selected={activeTool === "long"}
+                    class:selected={positionTool === "long"}
                     on:click={() => selectTool("long", "long")}
                 >
                     <span class="nvjs-flyout-icon">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                            <path d="M3 12V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v6H3z" fill="#089981"></path>
-                            <path d="M3 12h18v6a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-6z" fill="#f23645"></path>
-                            <line x1="3" y1="12" x2="21" y2="12" stroke="#ffffff" stroke-width="1.5"></line>
-                            <path d="M12 5.5l-3.5 4h7L12 5.5z" fill="#ffffff"></path>
-                            <rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1"></rect>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="2.5" y="4" width="15" height="6" rx="1"></rect>
+                            <rect x="2.5" y="14" width="15" height="6" rx="1"></rect>
+                            <line x1="2.5" y1="12" x2="17.5" y2="12"></line>
+                            <path d="M20.5 15.5V8"></path>
+                            <path d="M18 10.5L20.5 8l2.5 2.5"></path>
                         </svg>
                     </span>
                     <span>{$t("tool.positionLong")}</span>
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
-                    class:selected={activeTool === "short"}
+                    class:selected={positionTool === "short"}
                     on:click={() => selectTool("short", "short")}
                 >
                     <span class="nvjs-flyout-icon">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                            <path d="M3 12V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v6H3z" fill="#f23645"></path>
-                            <path d="M3 12h18v6a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-6z" fill="#089981"></path>
-                            <line x1="3" y1="12" x2="21" y2="12" stroke="#ffffff" stroke-width="1.5"></line>
-                            <path d="M12 18.5l-3.5-4h7L12 18.5z" fill="#ffffff"></path>
-                            <rect x="3" y="3" width="18" height="18" rx="3" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1"></rect>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="2.5" y="4" width="15" height="6" rx="1"></rect>
+                            <rect x="2.5" y="14" width="15" height="6" rx="1"></rect>
+                            <line x1="2.5" y1="12" x2="17.5" y2="12"></line>
+                            <path d="M20.5 8.5V16"></path>
+                            <path d="M18 13.5l2.5 2.5 2.5-2.5"></path>
                         </svg>
                     </span>
                     <span>{$t("tool.positionShort")}</span>
@@ -1030,7 +1474,7 @@
         flex-direction: column;
         align-items: center;
         gap: 0;
-        z-index: 20;
+        z-index: 900;
         user-select: none;
         box-sizing: border-box;
         overflow: visible;
@@ -1203,6 +1647,22 @@
         border-radius: 4px;
         text-align: left;
         transition: background 0.15s;
+    }
+
+    .nvjs-tb-flyout-header {
+        padding: 4px 12px 6px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        color: #787b86;
+        text-transform: uppercase;
+        user-select: none;
+    }
+
+    .nvjs-tb-flyout-divider {
+        height: 1px;
+        margin: 4px 6px;
+        background: #2a2e39;
     }
 
     .nvjs-tb-flyout-item:hover {

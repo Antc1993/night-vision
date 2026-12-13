@@ -19,6 +19,8 @@ const DEFAULT_TOOLS = [
     { name: 'EllipseTool', type: 'EllipseTool' },
     { name: 'ArcTool', type: 'ArcTool' },
     { name: 'PathTool', type: 'PathTool' },
+    { name: 'BrushTool', type: 'BrushTool' },
+    { name: 'PatternTool', type: 'PatternTool' },
     { name: 'LineTool', type: 'LineTool' },
     { name: 'FibonacciRetracementTool', type: 'FibonacciRetracementTool' },
     { name: 'MeasureTool', type: 'MeasureTool' },
@@ -467,7 +469,12 @@ class DataHub {
                 pane.scripts.splice(scriptIdx, 1)
                 wasScript = true
             }
-            pane.overlays = (pane.overlays || []).filter(o => o.uuid !== ov.uuid && (ov.id === undefined || o.id !== ov.id))
+            pane.overlays = (pane.overlays || []).filter(o =>
+                o.uuid !== ov.uuid &&
+                // Solo comparar ids si 'ov' es un overlay real (tiene data);
+                // los scripts comparten el mismo id y borraban el overlay principal
+                (ov.data === undefined || ov.id === undefined || o.id !== ov.id)
+            )
         }
 
         this.cleanupEmptyPanes()
