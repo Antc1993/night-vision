@@ -2,6 +2,7 @@
     import { t } from "../../../core/i18n.js";
 
     export let settings = {};
+    export let toolType = "line";
     export let onUpdate = () => {};
 
     function update(key, value) {
@@ -52,6 +53,19 @@
             <option value="dotted">{$t("common.dotted")}</option>
         </select>
     </div>
+
+    {#if toolType === "cyclic-lines" || toolType === "time-cycles"}
+        <div class="tv-field-row">
+            <label class="tv-checkbox-inline">
+                <input
+                    type="checkbox"
+                    checked={settings.extendLeft === true}
+                    on:change={(e) => update("extendLeft", e.target.checked)}
+                />
+                <span>{$t("common.extendBack")}</span>
+            </label>
+        </div>
+    {/if}
 
     <div class="tv-field-row">
         <label class="tv-checkbox-inline">

@@ -107,14 +107,33 @@ export default class TrendLine {
     drawCyclicLines(ctx, sett) {
         const layout = this.core.layout
         const x1 = this.line.x1
-        const period = this.line.x2 - x1
+        const y1 = this.line.y1
+        const x2 = this.line.x2
+        const y2 = this.line.y2
+        const period = x2 - x1
         if (!layout || Math.abs(period) < 3) return
 
-        const start = Math.floor(-x1 / period) - 1
-        const end = Math.ceil((layout.width - x1) / period) + 1
+        // Dashed guide between the two anchor points
+        ctx.save()
+        ctx.setLineDash([4, 4])
+        ctx.globalAlpha = 0.8
+        ctx.beginPath()
+        ctx.moveTo(x1, y1)
+        ctx.lineTo(x2, y2)
+        ctx.stroke()
+        ctx.restore()
+
+        // Number of periods that cover the visible width
+        const nA = (0 - x1) / period
+        const nB = (layout.width - x1) / period
+        let nMin = Math.floor(Math.min(nA, nB)) - 1
+        let nMax = Math.ceil(Math.max(nA, nB)) + 1
+
+        // Forward only by default; backward is optional
+        if (sett.extendLeft !== true) nMin = 0
 
         ctx.beginPath()
-        for (let n = start; n <= end; n++) {
+        for (let n = nMin; n <= nMax; n++) {
             const x = x1 + n * period
             if (x < -1 || x > layout.width + 1) continue
             ctx.moveTo(x, 0)
@@ -125,33 +144,92 @@ export default class TrendLine {
 
     drawTimeCycles(ctx, sett) {
         const layout = this.core.layout
-        const centerX = this.line.x1
-        const centerY = this.line.y1
-        const period = Math.abs(this.line.x2 - centerX)
-        if (!layout || period < 4) return
+        const x1 = this.line.x1
+        const y1 = this.line.y1
+        const period = this.line.x2 - x1
+        if (!layout || Math.abs(period) < 6) return
 
-        ctx.beginPath()
-        for (let n = 1; n <= 40; n++) {
-            const rx = n * period
-            if (rx > layout.width * 1.5) break
-            const ry = rx * 0.6
-            ctx.moveTo(centerX + rx, centerY)
-            ctx.ellipse(centerX, centerY, rx, ry, 0, 0, Math.PI * 2)
+        const rx = Math.abs(period) / 2
+        const ry = Math.max(10, rx * 0.8)
+
+        const nA = (0 - x1) / period
+        const nB = (layout.width - x1) / period
+        let nMin = Math.floor(Math.min(nA, nB)) - 1
+        let nMax = Math.ceil(Math.max(nA, nB)) + 1
+        if (sett.extendLeft !== true) nMin = 0
+
+        const fillColor = sett.backColor || sett.fillColor || sett.color || '#2962ff'
+        const opacity = sett.fillOpacity != null ? sett.fillOpacity : 18
+        const color = sett.color || '#2962ff'
+
+        // Filled domes
+        ctx.save()
+        ctx.globalAlpha = opacity / 100
+        ctx.fillStyle = fillColor
+        for (let n = nMin; n <= nMax; n++) {
+            const startX = x1 + n * period
+            const cx = startX + period / 2
+            if (cx + rx < 0 || cx - rx > layout.width) continue
+
+            ctx.beginPath()
+            ctx.moveTo(cx - rx, y1)
+            ctx.ellipse(cx, y1, rx, ry, 0, Math.PI, Math.PI * 2)
+            ctx.closePath()
+            ctx.fill()
         }
+        ctx.restore()
+
+        // Outlines
+        ctx.strokeStyle = color
+        ctx.lineWidth = sett.lineWidth || 2
+        for (let n = nMin; n <= nMax; n++) {
+            const startX = x1 + n * period
+            const cx = startX + period / 2
+            if (cx + rx < 0 || cx - rx > layout.width) continue
+
+            ctx.beginPath()
+            ctx.ellipse(cx, y1, rx, ry, 0, Math.PI, Math.PI * 2)
+            ctx.stroke()
+        }
+
+        // Baseline
+        const baseStart = x1 + nMin * period
+        const baseEnd = x1 + (nMax + 1) * period
+        ctx.beginPath()
+        ctx.moveTo(Math.min(baseStart, baseEnd), y1)
+        ctx.lineTo(Math.max(baseStart, baseEnd), y1)
         ctx.stroke()
+
+        // Anchor points
+        ctx.save()
+        ctx.setLineDash([])
+        ctx.lineWidth = 2
+        ctx.strokeStyle = '#2962ff'
+        ctx.fillStyle = '#131722'
+        for (const p of [[x1, y1], [this.line.x2, this.line.y2]]) {
+            ctx.beginPath()
+            ctx.arc(p[0], p[1], 3.5, 0, Math.PI * 2)
+            ctx.fill()
+            ctx.stroke()
+        }
+        ctx.restore()
     }
 
     drawSineLine(ctx, sett) {
         const layout = this.core.layout
         const x1 = this.line.x1
         const y1 = this.line.y1
-        const period = Math.max(16, Math.abs(this.line.x2 - x1) * 2)
-        const amplitude = Math.abs(this.line.y2 - y1)
-        if (!layout) return
+        const x2 = this.line.x2
+        const y2 = this.line.y2
+        const dx = x2 - x1
+        if (!layout || Math.abs(dx) < 4) return
+
+        const centerY = (y1 + y2) / 2
+        const amplitude = (y1 - y2) / 2
 
         ctx.beginPath()
         for (let x = 0; x <= layout.width; x += 2) {
-            const y = y1 + amplitude * Math.sin(((x - x1) / period) * Math.PI * 2)
+            const y = centerY + amplitude * Math.cos(Math.PI * ((x - x1) / dx))
             if (x === 0) ctx.moveTo(x, y)
             else ctx.lineTo(x, y)
         }
@@ -249,12 +327,95 @@ export default class TrendLine {
     }
 
     collision() {
-        const mouse = this.core.mouse
-        let [x, y] = [mouse ? mouse.x : 0, mouse ? mouse.y : 0]
+        const mouse = this.core.mouse || this.core.cursor || {}
+        let [x, y] = [mouse.x != null ? mouse.x : 0, mouse.y != null ? mouse.y : 0]
         if (this.data && this.data.p1) {
             this.line.update(this.data.p1, this.data.p2)
         }
+
+        const type = this.data && this.data.type
+        if (type === 'cyclic-lines') return this.collisionCyclicLines(x, y)
+        if (type === 'time-cycles') return this.collisionTimeCycles(x, y)
+        if (type === 'sine-line') return this.collisionSineLine(x, y)
+
         return this.line.collision(x, y)
+    }
+
+    collisionThreshold() {
+        return (this.line && this.line.T) || 7
+    }
+
+    collisionCyclicLines(x, y) {
+        const layout = this.core.layout
+        const x1 = this.line.x1
+        const period = this.line.x2 - x1
+        if (!layout || Math.abs(period) < 3) return false
+
+        const T = this.collisionThreshold()
+        const start = Math.floor(-x1 / period) - 1
+        const end = Math.ceil((layout.width - x1) / period) + 1
+
+        for (let n = start; n <= end; n++) {
+            const lx = x1 + n * period
+            if (lx < -1 || lx > layout.width + 1) continue
+            if (Math.abs(x - lx) <= T) return true
+        }
+        return false
+    }
+
+    collisionTimeCycles(x, y) {
+        const layout = this.core.layout
+        const x1 = this.line.x1
+        const y1 = this.line.y1
+        const period = this.line.x2 - x1
+        if (!layout || Math.abs(period) < 6) return false
+
+        const T = this.collisionThreshold()
+        const rx = Math.abs(period) / 2
+        const ry = Math.max(10, rx * 0.8)
+
+        const nA = (0 - x1) / period
+        const nB = (layout.width - x1) / period
+        let nMin = Math.floor(Math.min(nA, nB)) - 1
+        let nMax = Math.ceil(Math.max(nA, nB)) + 1
+        if (this.data.settings?.extendLeft !== true) nMin = 0
+
+        for (let n = nMin; n <= nMax; n++) {
+            const startX = x1 + n * period
+            const cx = startX + period / 2
+            if (cx + rx < 0 || cx - rx > layout.width) continue
+
+            // Inside the filled dome
+            if (y <= y1 + T) {
+                const norm =
+                    Math.pow((x - cx) / rx, 2) +
+                    Math.pow((y - y1) / ry, 2)
+                if (norm <= 1.15) return true
+            }
+
+            // Baseline
+            if (Math.abs(y - y1) <= T &&
+                x >= cx - rx - T && x <= cx + rx + T) {
+                return true
+            }
+        }
+        return false
+    }
+
+    collisionSineLine(x, y) {
+        const layout = this.core.layout
+        const x1 = this.line.x1
+        const x2 = this.line.x2
+        const y1 = this.line.y1
+        const y2 = this.line.y2
+        const dx = x2 - x1
+        if (!layout || Math.abs(dx) < 4) return false
+        if (x < 0 || x > layout.width) return false
+
+        const centerY = (y1 + y2) / 2
+        const amplitude = (y1 - y2) / 2
+        const curveY = centerY + amplitude * Math.cos(Math.PI * ((x - x1) / dx))
+        return Math.abs(y - curveY) <= this.collisionThreshold()
     }
 
     propagate(name, data) {

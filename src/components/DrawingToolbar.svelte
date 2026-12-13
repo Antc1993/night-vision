@@ -20,7 +20,7 @@
         "parallel-channel", "flat-channel", "disjoint-channel", "pitchfork"
     ];
     const fiboGroupTools = ["fibonacci", "fibo-circle", "fibo-wedge", "fibo-extension"];
-    const shapesGroupTools = ["rectangle", "circle", "ellipse", "arc", "triangle", "brush", "highlighter"];
+    const shapesGroupTools = ["rectangle", "circle", "ellipse", "arc", "triangle", "path", "brush", "highlighter"];
     const textGroupTools = ["text", "price-label"];
     const positionGroupTools = ["long", "short"];
     const elliottGroupTools = ["elliott-impulse", "elliott-correction", "elliott-triangle", "elliott-double", "elliott-triple"];
@@ -620,7 +620,7 @@
             class="nvjs-tb-btn"
             class:active={shapesGroupTools.includes(activeTool)}
             on:click={() => selectTool(shapesTool, "nada")}
-            title={shapesTool === "brush" ? $t("tool.brush") : shapesTool === "highlighter" ? $t("tool.highlighter") : $t("tool.shapes")}
+            title={shapesTool === "brush" ? $t("tool.brush") : shapesTool === "highlighter" ? $t("tool.highlighter") : shapesTool === "path" ? $t("tool.pathTitle") : $t("tool.shapes")}
         >
             {#if shapesTool === "brush"}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -633,6 +633,15 @@
                     <path d="M9 14l-3 3v3h3l3-3"></path>
                     <path d="M13 4l7 7-6.5 6.5a2 2 0 0 1-2.8 0l-4.2-4.2a2 2 0 0 1 0-2.8L13 4z"></path>
                     <line x1="12" y1="5" x2="19" y2="12"></line>
+                </svg>
+            {:else if shapesTool === "path"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="4,19 8,8 14,14 20,4"></polyline>
+                    <line x1="20" y1="4" x2="15" y2="4"></line>
+                    <line x1="20" y1="4" x2="20" y2="9"></line>
+                    <circle cx="4" cy="19" r="1.5" fill="currentColor"></circle>
+                    <circle cx="8" cy="8" r="1.5" fill="currentColor"></circle>
+                    <circle cx="14" cy="14" r="1.5" fill="currentColor"></circle>
                 </svg>
             {:else if shapesTool === "triangle"}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -765,6 +774,23 @@
                         </svg>
                     </span>
                     <span>{$t("tool.triangle")}</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={shapesTool === "path"}
+                    on:click={() => selectTool("path", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="4,19 8,8 14,14 20,4"></polyline>
+                            <line x1="20" y1="4" x2="15" y2="4"></line>
+                            <line x1="20" y1="4" x2="20" y2="9"></line>
+                            <circle cx="4" cy="19" r="1.5" fill="currentColor"></circle>
+                            <circle cx="8" cy="8" r="1.5" fill="currentColor"></circle>
+                            <circle cx="14" cy="14" r="1.5" fill="currentColor"></circle>
+                        </svg>
+                    </span>
+                    <span>{$t("tool.pathTitle")}</span>
                 </button>
             </div>
         {/if}
@@ -1216,25 +1242,6 @@
                 </button>
             </div>
         {/if}
-    </div>
-
-    <!-- 5. Path / Polyline Tool -->
-    <div class="nvjs-tb-item-wrapper">
-        <button
-            class="nvjs-tb-btn"
-            class:active={activeTool === "path"}
-            on:click={() => selectTool("path", "nada")}
-            title={$t("tool.path")}
-        >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="4,19 8,8 14,14 20,4"></polyline>
-                <line x1="20" y1="4" x2="15" y2="4"></line>
-                <line x1="20" y1="4" x2="20" y2="9"></line>
-                <circle cx="4" cy="19" r="1.5" fill="currentColor"></circle>
-                <circle cx="8" cy="8" r="1.5" fill="currentColor"></circle>
-                <circle cx="14" cy="14" r="1.5" fill="currentColor"></circle>
-            </svg>
-        </button>
     </div>
 
     <!-- 5. Text & Price Label Tools (Grouped) with Flyout Arrow -->
