@@ -100,6 +100,8 @@ class SeClient {
             }
         }
         let range = (this.chart?.range?.length) ? this.chart.range : (this.scan?.defaultRange() || [])
+        // En modo index-based los nuevos overlays necesitan su offset recalculado
+        this.scan?.calcIndexOffsets?.()
         this.hub.calcSubset(range)
         this.chart.update('layout', { updateHash: true })
         this.chart.update('grid')
@@ -127,6 +129,7 @@ class SeClient {
             }
         }
         let range = (this.chart?.range?.length) ? this.chart.range : (this.scan?.defaultRange() || [])
+        this.scan?.calcIndexOffsets?.()
         this.hub.calcSubset(range)
         this.chart.update('layout', { updateHash: true })
         this.chart.update('grid')

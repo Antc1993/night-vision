@@ -19,6 +19,7 @@ export default class DatafeedManager {
         this.lastCandleTimestamp = null;
         this.isLoadingHistory = false;
         this.noOlderData = false;
+        this._indicatorTimer = null;
 
         // RAF batching flags
         this.animFrameId = null;
@@ -285,9 +286,15 @@ export default class DatafeedManager {
         const data = mainOv.data;
         const firstTime = data[0][0];
         const range = this.chart.range;
+        const isIb = !!(this.chart.hub?.data?.indexBased ?? this.chart.hub?.indexBased);
+
+        // Modo index-based: el rango son índices (no timestamps)
+        const nearStart = isIb
+            ? (range && range[0] <= 0)
+            : (range && range[0] <= firstTime);
 
         // If the viewport has scrolled past or near the earliest available candle
-        if (range && range[0] <= firstTime) {
+        if (nearStart) {
             this.isLoadingHistory = true;
             const periodParams = {
                 from: 0,
@@ -313,8 +320,25 @@ export default class DatafeedManager {
                     // Only take bars that are strictly earlier than our current earliest
                     const filtered = normalized.filter(b => b[0] < firstTime);
                     if (filtered.length > 0) {
+                        const prevRange = isIb && Array.isArray(this.chart.range)
+                            ? [...this.chart.range]
+                            : null;
+
                         data.unshift(...filtered);
-                        this.chart.update('data');
+
+                        if (prevRange) {
+                            // Al prepender barras los índices se corren: movemos el rango
+                            // la misma cantidad para mantener la zona visible.
+                            this.chart.range = [
+                                prevRange[0] + filtered.length,
+                                prevRange[1] + filtered.length
+                            ];
+                        } else {
+                            this.chart.update('data');
+                        }
+
+                        // Los indicadores deben cubrir también el historial nuevo
+                        this.refreshIndicators();
                     } else {
                         this.noOlderData = true;
                     }
@@ -328,11 +352,40 @@ export default class DatafeedManager {
     }
 
     /**
+     * Recalcula los indicadores (Script Engine) cuando se agrega historial
+     * al hacer scroll hacia atrás. Debounce para no recalcular en cada página
+     * mientras el usuario sigue paneando.
+     */
+    refreshIndicators() {
+        const panes = this.chart.hub?.panes() || [];
+        const hasScripts = panes.some(p => (p.scripts || []).length > 0);
+        if (!hasScripts || !this.chart.se?.uploadAndExec) return;
+
+        if (this._indicatorTimer) {
+            clearTimeout(this._indicatorTimer);
+        }
+        this._indicatorTimer = setTimeout(() => {
+            this._indicatorTimer = null;
+            this.chart.se.uploadAndExec().catch(err => {
+                console.error('[DatafeedManager] Error recalculating indicators:', err);
+            });
+        }, 200);
+    }
+
+    clearIndicatorTimer() {
+        if (this._indicatorTimer) {
+            clearTimeout(this._indicatorTimer);
+            this._indicatorTimer = null;
+        }
+    }
+
+    /**
      * Changes the active symbol and reloads history.
      */
     setSymbol(symbol, timeframe = null) {
         if (this.symbol === symbol && (!timeframe || this.timeframe === timeframe)) return;
         this.datafeed.unsubscribeBars(this.subscriberUID);
+        this.clearIndicatorTimer();
 
         this.symbol = symbol;
         if (timeframe) this.timeframe = timeframe;
@@ -351,6 +404,7 @@ export default class DatafeedManager {
     setTimeframe(timeframe) {
         if (this.timeframe === timeframe) return;
         this.datafeed.unsubscribeBars(this.subscriberUID);
+        this.clearIndicatorTimer();
 
         this.timeframe = timeframe;
         this.noOlderData = false;
@@ -377,6 +431,7 @@ export default class DatafeedManager {
             cancelAnimationFrame(this.animFrameId);
             this.animFrameId = null;
         }
+        this.clearIndicatorTimer();
         if (this.datafeed) {
             this.datafeed.unsubscribeBars(this.subscriberUID);
         }

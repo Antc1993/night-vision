@@ -40,7 +40,13 @@ self.onmessage = async e => {
         case 'exec-all-scripts':
             //console.log('EXEC', e.data.data)
             self.paneStruct = e.data.data
+            // Avisar al cliente cuando terminó (el await de exec-all-scripts
+            // se quedaba colgado porque no se respondía con el id del task)
             se.exec_all()
+                .catch(() => null)
+                .then(() => {
+                    self.postMessage({ id: e.data.id, data: null })
+                })
             break
         case 'update-data':
             //console.log('UPDATE', e.data.data)
