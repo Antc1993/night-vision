@@ -157,6 +157,42 @@
             </label>
         </div>
 
+        <div class="tv-field-row">
+            <label class="tv-checkbox-inline">
+                <input
+                    type="checkbox"
+                    checked={settings.showBackground === true}
+                    on:change={(e) => update("showBackground", e.target.checked)}
+                />
+                <span>{$t("common.background")}</span>
+            </label>
+            <input
+                type="color"
+                class="tv-color-swatch"
+                value={settings.backColor || settings.color || "#2962ff"}
+                on:input={(e) => {
+                    update("backColor", e.target.value);
+                    update("fillColor", e.target.value);
+                }}
+            />
+        </div>
+
+        <div class="tv-field-row">
+            <span>{$t("common.backgroundOpacity")}</span>
+            <div class="tv-slider-box">
+                <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="5"
+                    class="tv-range"
+                    value={settings.fillOpacity != null ? settings.fillOpacity : 20}
+                    on:input={(e) => update("fillOpacity", parseInt(e.target.value))}
+                />
+                <span class="tv-val-badge">{settings.fillOpacity != null ? settings.fillOpacity : 20}%</span>
+            </div>
+        </div>
+
         <div class="tv-levels-title">{$t("tool.gannAngles")}</div>
         <div class="tv-fan-list">
             {#each settings.fanLines as lvl, idx}

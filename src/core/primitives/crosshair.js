@@ -64,6 +64,10 @@ export default class Crosshair extends Layer {
         this.ovSrc = ovSrc
         this.layout = layout
         this.props = props
+        if (props && props.chartSettings &&
+            props.chartSettings.showCrosshair !== undefined) {
+            this.show = !!props.chartSettings.showCrosshair
+        }
     }
 
     onCursor(update) {

@@ -42,7 +42,14 @@ const PATTERNS = {
             { a: 1, b: 3, ratio: 'cdbc' }
         ]
     },
-    'triangle-pattern': { waves: 4, labels: ['A', 'B', 'C', 'D', 'E'], noDegree: true, labelAll: true },
+    'triangle-pattern': {
+        waves: 3,
+        labels: ['A', 'B', 'C', 'D'],
+        noDegree: true,
+        labelAll: true,
+        fillMode: 'triangleWedge',
+        guideLines: [[0, 2], [1, 3]]
+    },
     'three-drives': { waves: 5, labels: ['1', '2', '3', '4', '5', '6'], noDegree: true, labelAll: true }
 }
 
@@ -207,6 +214,8 @@ export default class ElliottWave {
             const areas = this.cfg.fillTriangles
             if (this.cfg.fillMode === 'headShoulders') {
                 this.fillHeadShoulders(ctx, pts)
+            } else if (this.cfg.fillMode === 'triangleWedge') {
+                this.fillTriangleWedge(ctx, pts)
             } else if (areas) {
                 if (pts.length >= this.required) {
                     for (const tri of areas) {
@@ -232,6 +241,11 @@ export default class ElliottWave {
                 ctx.fill()
             }
             ctx.restore()
+        }
+
+        // Dashed guide lines (extended trend lines of the triangle)
+        if (this.cfg.guideLines) {
+            this.drawGuideLines(ctx, pts, sett)
         }
 
         // Dashed guide lines and harmonic ratios
@@ -324,6 +338,92 @@ export default class ElliottWave {
                 pin.draw(ctx)
             }
         }
+    }
+
+    fillTriangleWedge(ctx, pts) {
+        if (pts.length < 4) return
+
+        const A = pts[0]
+        const B = pts[1]
+        const C = pts[2]
+        const D = pts[3]
+        const layout = this.core.layout
+        const width = (layout && layout.width) || 1200
+
+        const dxU = C[0] - A[0]
+        const dxL = D[0] - B[0]
+        if (Math.abs(dxU) < 1e-6 || Math.abs(dxL) < 1e-6) return
+
+        const mU = (C[1] - A[1]) / dxU
+        const mL = (D[1] - B[1]) / dxL
+
+        const yAt = (p, m, x) => p[1] + m * (x - p[0])
+
+        // Right limit: chart edge, or the apex where both lines meet
+        let xR = width + 4
+        if (Math.abs(mU - mL) > 1e-6) {
+            const xApex = (B[1] - A[1] + mU * A[0] - mL * B[0]) / (mU - mL)
+            const xL = Math.min(A[0], B[0])
+            if (xApex > xL + 1) xR = Math.min(xR, xApex)
+        }
+
+        // Fill between the two converging trend lines (A-C and B-D)
+        ctx.beginPath()
+        ctx.moveTo(A[0], A[1])
+        ctx.lineTo(xR, yAt(A, mU, xR))
+        ctx.lineTo(xR, yAt(B, mL, xR))
+        ctx.lineTo(B[0], B[1])
+        ctx.closePath()
+        ctx.fill()
+    }
+
+    drawGuideLines(ctx, pts, sett) {
+        if (sett.showGuides === false) return
+
+        const layout = this.core.layout
+        const width = (layout && layout.width) || 1200
+
+        const lines = []
+        for (const [i, j] of this.cfg.guideLines) {
+            const a = pts[i]
+            const b = pts[j]
+            if (!a || !b) continue
+            const dx = b[0] - a[0]
+            if (Math.abs(dx) < 1e-6) continue
+            lines.push({ a, b, slope: (b[1] - a[1]) / dx })
+        }
+        if (!lines.length) return
+
+        // Stop both guides at the point where they meet (the apex)
+        let apexX = null
+        if (lines.length >= 2) {
+            const l1 = lines[0]
+            const l2 = lines[1]
+            if (Math.abs(l1.slope - l2.slope) > 1e-6) {
+                const x = (l2.a[1] - l1.a[1] +
+                    l1.slope * l1.a[0] - l2.slope * l2.a[0]) /
+                    (l1.slope - l2.slope)
+                if (x > Math.max(l1.a[0], l2.a[0]) + 1) apexX = x
+            }
+        }
+
+        ctx.save()
+        ctx.setLineDash([4, 4])
+        ctx.lineWidth = 1
+        ctx.strokeStyle = sett.color || '#3D85C6'
+        ctx.globalAlpha = 0.7
+        ctx.beginPath()
+
+        for (const line of lines) {
+            const xEnd = apexX != null
+                ? Math.min(width + 4, apexX)
+                : width + 4
+            ctx.moveTo(line.a[0], line.a[1])
+            ctx.lineTo(xEnd, line.a[1] + line.slope * (xEnd - line.a[0]))
+        }
+
+        ctx.stroke()
+        ctx.restore()
     }
 
     fillHeadShoulders(ctx, pts) {

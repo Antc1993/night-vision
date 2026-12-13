@@ -62,6 +62,10 @@ export default class Grid extends Layer {
         this.ovSrc = ovSrc
         this.layout = layout
         this.props = props
+        if (props && props.chartSettings &&
+            props.chartSettings.showGrid !== undefined) {
+            this.show = !!props.chartSettings.showGrid
+        }
     }
 
     onShowHide(flag) {

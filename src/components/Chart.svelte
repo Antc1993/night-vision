@@ -2,7 +2,7 @@
     // Main component combining all grids, scales, etc.
     // Also, main event router, root of 'update' events
 
-    import { onMount, onDestroy } from "svelte";
+    import { onMount, onDestroy, tick } from "svelte";
     import Cursor from "../core/cursor.js";
     import DataHub from "../core/dataHub.js";
     import MetaHub from "../core/metaHub.js";
@@ -19,6 +19,9 @@
     import FloatingToolbar from "./FloatingToolbar.svelte";
     import ScriptSettingsModal from "./ScriptSettingsModal.svelte";
     import IndicatorCatalogModal from "./IndicatorCatalogModal.svelte";
+    import ChartContextMenu from "./ChartContextMenu.svelte";
+    import ChartSettingsModal from "./ChartSettingsModal.svelte";
+    import ZoomTool from "./ZoomTool.svelte";
     import PaneSplitter from "./PaneSplitter.svelte";
     export let props = {};
 
@@ -65,6 +68,16 @@
     let chartRR = 0;
     let layout = null;
 
+    // Right-click context menu state
+    let ctxOpen = false;
+    let ctxX = 0;
+    let ctxY = 0;
+    let ctxPaneId = 0;
+
+    // Zoom tool state
+    let zoomHistory = [];
+    let zoomed = false;
+
     scan.calcIndexOffsets();
 
     $: chartProps = Object.assign(
@@ -78,6 +91,9 @@
     events.on("chart:range-changed", onRangeChanged);
     events.on("chart:update-layout", update);
     events.on("chart:full-update", fullUpdate);
+    events.on("chart:apply-chart-settings", onApplyChartSettings);
+    events.on("chart:zoom-selection", onZoomSelection);
+    events.on("chart:zoom-out", onZoomOut);
 
     onMount(() => {
         hub.calcSubset(range);
@@ -225,6 +241,184 @@
         range = $range;
         chartProps.range = range; // Instant update
     }
+
+    // Right-click context menu
+
+    function onContextMenu(e) {
+        if (!layout) return;
+
+        let target = e.target;
+        if (
+            target &&
+            target.closest &&
+            target.closest(
+                "input, textarea, select, .tv-modal, .nvjs-indicators-modal, .nvjs-chart-settings, .nvjs-floating-toolbar, .nvjs-ctx-menu",
+            )
+        ) {
+            return;
+        }
+
+        e.preventDefault();
+        e.stopPropagation();
+
+        let rect = e.currentTarget.getBoundingClientRect();
+        ctxX = e.clientX - rect.left;
+        ctxY = e.clientY - rect.top;
+        ctxPaneId = paneAtY(ctxY);
+        ctxOpen = true;
+    }
+
+    function paneAtY(py) {
+        let grids = (layout && layout.grids) || [];
+        for (let i = 0; i < grids.length; i++) {
+            let g = grids[i];
+            if (!g) continue;
+            if (py >= g.offset && py < g.offset + g.height) return i;
+        }
+        return Math.max(0, grids.length - 1);
+    }
+
+    // Applied from the chart settings modal
+
+    async function onApplyChartSettings(data) {
+        if (!data) return;
+        let source = data.detail || data;
+        let colors = source.colors || {};
+        let chartSettings = Object.assign({}, props.chartSettings, {
+            showGrid: source.showGrid,
+            showCrosshair: source.showCrosshair,
+        });
+
+        // Keep the shared palette in sync (it is mutated by NightVision)
+        Object.assign(props.colors, colors);
+        props = Object.assign({}, props, {
+            colors: Object.assign({}, props.colors),
+            chartSettings,
+        });
+
+        // Main candles overlay colors
+        if (hub.mainOv && (colors.candleUp || colors.candleDw)) {
+            events.emitSpec("hub", "update-script-props", {
+                paneId: hub.mainPaneId,
+                ov: hub.mainOv,
+                props: {
+                    colorBodyUp: colors.candleUp,
+                    colorBodyDw: colors.candleDw,
+                    colorUp: colors.candleUp,
+                    colorDw: colors.candleDw,
+                },
+            });
+        }
+
+        // Let Svelte propagate the new props (CSS colors), then redraw
+        await tick();
+        update();
+    }
+
+    // Zoom tool (area selection)
+
+    function clampValue(v, min, max) {
+        return Math.max(min, Math.min(v, max));
+    }
+
+    function onZoomSelection(data) {
+        if (!layout || !layout.grids || !data) return;
+
+        let paneId = paneAtY(data.y1);
+        let g = layout.grids[paneId];
+        if (!g || !g.x2time || !g.y2value) return;
+
+        let left = g.sbMax ? g.sbMax[0] : 0;
+        let x1 = clampValue(data.x1 - left, 0, g.width);
+        let x2 = clampValue(data.x2 - left, 0, g.width);
+        let y1 = clampValue(data.y1 - g.offset, 0, g.height);
+        let y2 = clampValue(data.y2 - g.offset, 0, g.height);
+
+        if (Math.abs(x2 - x1) < 4 || Math.abs(y2 - y1) < 4) return;
+
+        let t1 = g.x2time(Math.min(x1, x2));
+        let t2 = g.x2time(Math.max(x1, x2));
+        let hi = g.y2value(Math.min(y1, y2));
+        let lo = g.y2value(Math.max(y1, y2));
+
+        if (!isFinite(t1) || !isFinite(t2) || t2 <= t1) return;
+        if (!isFinite(hi) || !isFinite(lo) || hi <= lo) return;
+
+        let sc =
+            (g.scales &&
+                (g.scales[g.scaleIndex] || Object.values(g.scales)[0])) ||
+            null;
+        let scaleId = sc?.scaleSpecs?.id || sc?.id || g.scaleId || "A";
+        let yt = meta.getYtransform ? meta.getYtransform(paneId, scaleId) : null;
+
+        zoomHistory.push({
+            range: Array.isArray(range) ? range.slice() : null,
+            paneId,
+            scaleId,
+            yt: yt ? JSON.parse(JSON.stringify(yt)) : null,
+        });
+
+        // Fix the price scale to the selected vertical area
+        events.emit("sidebar-transform", {
+            gridId: paneId,
+            scaleId,
+            auto: false,
+            zoom: 1,
+            range: [hi, lo],
+            updateLayout: true,
+        });
+
+        // Apply the selected time range
+        onRangeChanged([t1, t2]);
+
+        zoomed = true;
+        events.emit("zoom-state", true);
+    }
+
+    function restoreYTransform(entry) {
+        let yt = entry.yt;
+        if (!yt || yt.auto !== false) {
+            events.emit("sidebar-transform", {
+                gridId: entry.paneId,
+                scaleId: entry.scaleId,
+                auto: true,
+                zoom: 1,
+                range: undefined,
+                updateLayout: true,
+            });
+            return;
+        }
+        events.emit("sidebar-transform", {
+            gridId: entry.paneId,
+            scaleId: entry.scaleId,
+            auto: false,
+            zoom: yt.zoom ?? 1,
+            offset: yt.offset || 0,
+            range: yt.range ? yt.range.slice() : undefined,
+            updateLayout: true,
+        });
+    }
+
+    function onZoomOut() {
+        if (!zoomHistory.length) {
+            zoomed = false;
+            events.emit("zoom-state", false);
+            return;
+        }
+
+        let entry = zoomHistory.pop();
+        restoreYTransform(entry);
+
+        if (entry.range) {
+            onRangeChanged(entry.range.slice());
+        } else {
+            update();
+        }
+
+        zoomed = zoomHistory.length > 0;
+        events.emit("zoom-state", zoomed);
+        events.emit("zoom-tool", false);
+    }
 </script>
 
 {#key chartRR}
@@ -235,7 +429,8 @@
                 <DrawingToolbar props={chartProps} {layout} />
             {/if}
 
-            <div class="nvjs-panes-wrapper">
+            <!-- svelte-ignore a11y-no-static-element-interactions -->
+            <div class="nvjs-panes-wrapper" on:contextmenu={onContextMenu}>
                 {#each hub.panes() as pane, i}
                     <Pane
                         id={i}
@@ -255,9 +450,20 @@
                     {/each}
                 {/if}
                 <Botbar props={chartProps} {layout} />
+                <ZoomTool props={chartProps} />
                 <FloatingToolbar props={chartProps} {layout} />
                 <ScriptSettingsModal props={chartProps} {layout} />
                 <IndicatorCatalogModal props={chartProps} {layout} />
+                <ChartContextMenu
+                    props={chartProps}
+                    {layout}
+                    open={ctxOpen}
+                    x={ctxX}
+                    y={ctxY}
+                    paneId={ctxPaneId}
+                    on:close={() => (ctxOpen = false)}
+                />
+                <ChartSettingsModal props={chartProps} {layout} />
             </div>
         {:else}
             <NoDataStub {props} />

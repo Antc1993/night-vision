@@ -10,6 +10,7 @@
     let events = Events.instance(props.id);
     let hub = DataHub.instance(props.id);
     let activeTool = "";
+    let zoomed = false;
     let openFlyout = null; // null | 'line' | 'trash'
     let isCollapsed = false; // For mobile toggle
     let flyoutTop = 0;
@@ -105,6 +106,21 @@
         }
     });
 
+    events.on("zoom-state", onZoomState);
+
+    events.on("zoom-cancelled", () => {
+        if (activeTool === "zoom") activeTool = "";
+        events.emit("hub:set-drawing-tool", null);
+    });
+
+    function onZoomState(value) {
+        zoomed = !!value;
+        if (zoomed) {
+            activeTool = "";
+            events.emit("hub:set-drawing-tool", null);
+        }
+    }
+
     function getCounts() {
         let drawings = 0;
         let indicators = 0;
@@ -147,6 +163,15 @@
         activeTool = toolKey;
         openFlyout = null;
         rememberTool(toolKey);
+
+        events.emit("zoom-tool", false);
+
+        if (type === "zoom") {
+            activeTool = "zoom";
+            events.emit("hub:set-drawing-tool", "zoom");
+            events.emit("zoom-tool", true);
+            return;
+        }
 
         if (type === "cursor") {
             events.emit("hub:set-drawing-tool", null);
@@ -266,6 +291,20 @@
         toggleLang();
         // Repaint the canvas so axis units switch locale too
         events.emit("chart:update-layout");
+    }
+
+    function onZoomButton() {
+        if (zoomed) {
+            events.emit("chart:zoom-out");
+            return;
+        }
+        if (activeTool === "zoom") {
+            activeTool = "";
+            events.emit("zoom-tool", false);
+            events.emit("hub:set-drawing-tool", null);
+            return;
+        }
+        selectTool("zoom", "nada");
     }
 </script>
 
@@ -1402,6 +1441,27 @@
     </div>
 
     <div class="nvjs-tb-divider"></div>
+
+    <!-- 7b. Zoom in / out -->
+    <div class="nvjs-tb-item-wrapper">
+        <button
+            class="nvjs-tb-btn"
+            class:active={!zoomed && activeTool === "zoom"}
+            on:click={onZoomButton}
+            title={zoomed ? $t("tool.zoomOut") : $t("tool.zoomIn")}
+        >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="10.5" cy="10.5" r="6.5"></circle>
+                <line x1="15.6" y1="15.6" x2="21" y2="21"></line>
+                {#if zoomed}
+                    <line x1="7.5" y1="10.5" x2="13.5" y2="10.5"></line>
+                {:else}
+                    <line x1="10.5" y1="7.5" x2="10.5" y2="13.5"></line>
+                    <line x1="7.5" y1="10.5" x2="13.5" y2="10.5"></line>
+                {/if}
+            </svg>
+        </button>
+    </div>
 
     <!-- 6. Delete all tools / TradingView Style Flyout -->
     <div class="nvjs-tb-item-wrapper has-arrow">

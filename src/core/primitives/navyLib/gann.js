@@ -130,7 +130,12 @@ export default class Gann {
         const dy = s.y2 - s.y1
         if (Math.abs(dx) < EPS) return []
 
-        const rightX = width + EDGE
+        // The fan radiates in the direction of the second point.
+        // If P2 is placed to the left of P1, the rays extend leftwards
+        // (previously they were always thrown to the right edge, which
+        // mirrored the fan).
+        const forwardX = dx >= 0 ? width + EDGE : -EDGE
+        const backwardX = dx >= 0 ? -EDGE : width + EDGE
         const out = []
 
         for (const def of FAN_LINES) {
@@ -139,12 +144,11 @@ export default class Gann {
 
             const ddx = dx * def.h
             const ddy = dy * def.v
-            const end = this.rayEnd(s.x1, s.y1, ddx, ddy, rightX)
+            const end = this.rayEnd(s.x1, s.y1, ddx, ddy, forwardX)
 
             let start = [s.x1, s.y1]
             if (sett.extendLeft) {
-                const leftX = -EDGE
-                start = this.rayEnd(s.x1, s.y1, ddx, ddy, leftX)
+                start = this.rayEnd(s.x1, s.y1, ddx, ddy, backwardX)
             }
 
             out.push({
@@ -295,6 +299,42 @@ export default class Gann {
 
     drawFan(ctx, s, sett) {
         const lines = this.gannLines()
+        const layout = this.core.layout
+        const width = (layout && layout.width) || 1200
+        const height = (layout && layout.height) || 800
+        const box = { xA: 0, xB: width, yA: 0, yB: height }
+        const pBox = this.boxRect() || box
+
+        // Filled sectors between adjacent fan lines
+        if (sett.showBackground === true && lines.length > 1) {
+            const op = (sett.fillOpacity != null ? sett.fillOpacity : 20) / 100
+            const rays = lines
+                .map((line) => {
+                    const dx = line.end[0] - s.x1
+                    const dy = line.end[1] - s.y1
+                    return { line, dx, dy, angle: Math.atan2(dy, dx) }
+                })
+                .sort((a, b) => a.angle - b.angle)
+
+            for (let i = 0; i < rays.length - 1; i++) {
+                const a = rays[i]
+                const b = rays[i + 1]
+                if (Math.abs(b.angle - a.angle) < 1e-6) continue
+
+                const pa = this.clipRay(s.x1, s.y1, a.dx, a.dy, box)
+                const pb = this.clipRay(s.x1, s.y1, b.dx, b.dy, box)
+                const fill = sett.backColor || b.line.color || a.line.color || sett.color
+
+                ctx.fillStyle = this.colorWithOpacity(fill, op)
+                ctx.beginPath()
+                ctx.moveTo(s.x1, s.y1)
+                ctx.lineTo(pa[0], pa[1])
+                ctx.lineTo(pb[0], pb[1])
+                ctx.closePath()
+                ctx.fill()
+            }
+        }
+
         for (const line of lines) {
             ctx.strokeStyle = line.color
             ctx.beginPath()
@@ -303,11 +343,37 @@ export default class Gann {
             ctx.stroke()
 
             if (sett.showLabels !== false) {
+                // Labels sit on the edge of the box defined by P1/P2,
+                // like TradingView, instead of at the chart boundary.
+                const vis = this.clipRay(
+                    s.x1,
+                    s.y1,
+                    line.end[0] - s.x1,
+                    line.end[1] - s.y1,
+                    pBox
+                )
+                const tol = 0.75
+                const atRight = Math.abs(vis[0] - pBox.xB) < tol
+                const atTop = Math.abs(vis[1] - pBox.yA) < tol
+                const atBottom = Math.abs(vis[1] - pBox.yB) < tol
+
                 ctx.fillStyle = line.color
                 ctx.font = '10px Arial'
-                ctx.textAlign = 'left'
                 ctx.textBaseline = 'middle'
-                ctx.fillText(line.key, line.end[0] + 4, line.end[1])
+                ctx.textAlign = atRight ? 'right' : 'left'
+
+                const tw = ctx.measureText(line.key).width
+                let lx = atRight ? vis[0] - 5 : vis[0] + 5
+                let ly = vis[1]
+                if (atTop) ly = vis[1] + 7
+                else if (atBottom) ly = vis[1] - 7
+
+                if (ctx.textAlign === 'left') {
+                    lx = Math.min(lx, width - tw - 4)
+                }
+                lx = Math.max(4, lx)
+                ly = Math.max(9, Math.min(ly, height - 9))
+                ctx.fillText(line.key, lx, ly)
             }
         }
     }
