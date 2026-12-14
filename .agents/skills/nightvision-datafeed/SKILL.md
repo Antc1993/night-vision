@@ -215,6 +215,18 @@ El orquestador interno `DatafeedManager` aplica automáticamente las siguientes 
 5. **Persistencia de Dibujos y Ciclo de Vida de Grilla (`remake-grid`)**:
    * Al cambiar de timeframe o símbolo (`setTimeframe`, `setSymbol`), la grilla se recrea. Las capas de herramientas de dibujo leen las coordenadas en base a timestamp real (`x2time`). Tras cargar el nuevo histórico, se debe asegurar un `update()` de renderizado para que los dibujos existentes en `dataExt` se proyecten inmediatamente en la nueva escala sin esperar a una interacción de ratón.
 
+### 5.1 Paginación histórica: reglas y gotchas
+
+El `DatafeedManager` ya resuelve la paginación, pero el adaptador debe cumplir estas reglas:
+
+1. **Unidades de tiempo**: en este adapter, `periodParams.to`/`from` y los timestamps de las velas están en **milisegundos** (`[ms, o, h, l, c, v]`). No confundir con la librería oficial de TradingView, que usa segundos.
+2. **Fin del historial = página vacía, no error**: si `getBars()` no encuentra velas más antiguas, llamar a `onHistory([], { noData: true })` (en el backend: HTTP 200 con `{ bars: [] }`). Si el endpoint responde 4xx/5xx, el manager **no** marca `noOlderData` y reintenta en cada paneo (abriendo conexiones nuevas).
+3. **Precarga antes del borde**: `onRangeUpdate()` pide la página anterior cuando faltan ≤ `pageHistoryCount` (150) velas para el inicio, no solo al tocar la primera vela. Es necesario por el warmup de los indicadores (SMA 100 no dibuja las primeras 99 velas) y para que el scroll sea continuo.
+4. **Modo index-based ("Sin huecos")**: `chart.range` son **índices**, no timestamps. Para detectar el inicio comparar `range[0] <= pageBars` (no contra `data[0][0]`), y al prepender con `unshift` correr el rango `+ filtered.length` para que la vista no salte.
+5. **Recalcular indicadores al paginar**: prepender velas no re-ejecuta los scripts del Script Engine. `DatafeedManager.refreshIndicators()` llama a `chart.se.uploadAndExec()` con debounce (~200 ms). El SE encola los pedidos solapados (`exec_all` con `_pending_exec`) y re-ejecuta con los datos/scripts más recientes, así no se pierden ejecuciones cuando `uploadAndExec()` se llama varias veces seguidas (cambio de símbolo, rAF, restauración de layout).
+6. **Cache en el backend**: guardar las velas por `(symbol, timeframe, session)` en SQLite/DB local y pedir a la fuente solo los huecos (hacia atrás al paginar, hacia adelante para velas nuevas). Actualizar la última vela con cada tick del stream. En la primera carga, si la última vela cacheada pertenece al intervalo actual, no hace falta volver a pedirla (la corrige el stream). Si el hueco hacia adelante es enorme (meses), conviene limpiar la caché de esa clave y recargar la ventana.
+7. **Idempotencia**: al cambiar de símbolo/timeframe puede haber varias llamadas a `getBars()` en vuelo; deduplicar por timestamp en el backend y ordenar ascendente antes de responder.
+
 ---
 
 ## 6. Arquitectura Recomendada para el Servidor de Datos (CCXT + WebSocket)

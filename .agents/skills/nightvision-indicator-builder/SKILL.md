@@ -162,6 +162,16 @@ legend(x) => [[x[1], $props.lineColor]]
 3. **Coordenada Y segura**:
    - `cursor.y` puede ser `undefined` en eventos inmediatos. Usa siempre fallback: `const cy = cursor.y !== undefined ? cursor.y : ($core.mouse ? $core.mouse.y : 0)`.
 
+### 4.2 Warmup, `NaN` y valores vacíos (regla de oro)
+- Los indicadores del Script Engine devuelven `NaN` durante el warmup: las primeras `length - 1` velas no tienen valor (SMA 100 → 99 `NaN`, la primera vela con valor es la 100). También puede haber `NaN` por huecos o por datos insuficientes (una acción con menos velas que el periodo).
+- En `draw(ctx)` nunca pases `NaN`/`Infinity`/`null` a `ctx.lineTo`, `layout.value2y`, `ctx.arc`, etc.:
+  - `layout.value2y(NaN)` devuelve `NaN` (el canvas ignora el trazo), pero un `null` se convierte en `0` → la línea cae al fondo del gráfico.
+  - Para líneas: ignora el punto y **cortá el segmento** con `ctx.moveTo(x, y)` en el siguiente punto válido. Implementación de referencia: `src/scripts/spline.navy` (`isFinite`) y `Splines.navy` (prop `skipNan`, `true` por defecto).
+  - En el `draw` de `Splines`, el flag se lee como `$props.skipNan` (no `this.skipNan`).
+- En `yRange(data)` / `static yRange(data)` ignorá los valores no finitos y devolvé `null` si no hay ninguno válido. Si devolvés `[high, low]` con `-Infinity/Infinity` o con valores de otra escala, la escala del panel se deforma (velas aplastadas arriba y líneas al fondo).
+- Overlays ya tolerantes a `NaN`: `Spline`, `Splines` (con `skipNan`), `Band`, `Range`, `Histogram`, `Cloud`, `Sparse`, `SuperBands`, `Volume`, `VolumeMain`, `VolumeDelta`.
+- Si tu indicador tiene warmup grande, recordá que el scroll infinito precarga ~150 velas antes del borde y re-ejecuta los scripts al paginar (`DatafeedManager.refreshIndicators`).
+
 ### Essential `$core` APIs inside `draw(ctx)`:
 - `layout.ti2x(timestamp, index)`: Converts timestamp + bar index to pixel X coordinate.
 - `layout.value2y(price)`: Converts price value to pixel Y coordinate.

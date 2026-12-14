@@ -265,3 +265,15 @@ if (saved) {
    const key = `layout_${symbol}`;
    ```
 4. **Debounce obligatorio**: Nunca guardes inmediatamente en cada pixel de arrastre de una herramienta; espera a que el evento termine (gestionado automáticamente con el debounce de `chart:layout-changed`).
+5. **No guardar los overlays producidos por el Script Engine**: `saveLayout()` ya excluye los overlays con `prod` (Spline/Volume/etc. que regenera el SE) y las copias viejas que dupliquen uno producido. Si los guardás como `extraOverlays`, al restaurar se recrean vacíos: aparece el nombre repetido en la leyenda y la línea no se dibuja. Guardá solo `scripts` (indicadores) y overlays propios del usuario.
+6. **Guardar la configuración del gráfico**: aplicar cambios desde el modal emite `chart:layout-changed` (desde el fix), pero los colores y `chartSettings` viajan **dentro del layout de cada símbolo**. Si querés que la apariencia (fondo, grilla, colores de velas, `showGrid`/`showCrosshair`) sea global entre símbolos, guardala aparte, y después de `loadLayout()` re-aplicala con:
+   ```javascript
+   chart.events.emitSpec('chart', 'apply-chart-settings', {
+       colors: { back, grid, cross, candleUp, candleDw, lineColor },
+       showGrid: true,
+       showCrosshair: true
+   });
+   ```
+7. **No guardar antes de terminar la carga inicial**: si el chart emite `chart:layout-changed` (p.ej. al aplicar el tema al arrancar) antes de que llegue el historial y se restaure el layout, un guardado automático escribe el chart vacío encima del layout del símbolo activo (se pierden los indicadores). Usá un flag tipo `activeSymbolReady`: habilita el guardado recién cuando terminó la primera carga + restauración, y deshabilitalo al cambiar de símbolo.
+8. **`hub.mainOv` manda en `saveLayout()`**: `chart.mainOverlay` se arma con `hub.mainOv`; si el overlay principal quedó mal (p.ej. un tool), el layout guardado se corrompe (colores de velas/noLegend). Cuidado al eliminar scripts/overlays: borrar un script no debe borrar el overlay principal (los scripts y overlays comparten `id`; el guard en `deleteScriptOrOverlay` lo evita).
+9. **Al restaurar, recalcular valores del cursor**: tras `loadLayout()` + `update('full')`, los valores del cursor pueden ser los del símbolo anterior; `fullUpdate` ahora los recalcula para que la leyenda no muestre precios viejos hasta mover el mouse.
