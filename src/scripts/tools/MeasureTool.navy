@@ -103,11 +103,25 @@ draw(ctx) {
     }
 }
 
+isTransient(m) {
+    const t = m.data ? m.data.type : m.type
+    return !t || t === 'measure'
+}
+
+isPersistent(m) {
+    const t = m.data ? m.data.type : m.type
+    return t === 'price-range' || t === 'date-range' || t === 'date-price-range'
+}
+
 newMeasure(type = 'measure', event) {
-    // Clear any previous measure
+    // The transient "Medida" replaces only previous transient measures.
+    // Price/Date ranges are regular drawings and stay on the chart.
     for (var u of Object.keys(measures)) {
-        removeMeasure(u)
+        if (isTransient(measures[u])) {
+            removeMeasure(u)
+        }
     }
+    $events.emit('selection-event', null)
 
     if (!$core.dataExt.measures) {
         $core.dataExt.measures = []
@@ -128,12 +142,31 @@ newMeasure(type = 'measure', event) {
     let $ = layout ? layout.y2value(cy) : 0
     let uuid = $lib.Utils.uuid3()
 
+    let rangeDefaults = {}
+    if (type === 'price-range' || type === 'date-range' || type === 'date-price-range') {
+        rangeDefaults = {
+            color: '#2962ff',
+            lineWidth: 1,
+            lineStyle: 'solid',
+            showBackground: true,
+            fillColor: '#2962ff',
+            backColor: '#2962ff',
+            fillOpacity: 14,
+            backgroundOpacity: 14,
+            showLabel: true,
+            labelColor: '#ffffff',
+            labelBackColor: '#1e222d',
+            showLabelBackground: true,
+            fontSize: 12
+        }
+    }
+
     let m = {
         type: type,
         p1: [t, $],
         p2: [t, $],
         uuid: uuid,
-        settings: Object.assign({}, $core.hub.getToolDefaults(type) || {}),
+        settings: Object.assign(rangeDefaults, $core.hub.getToolDefaults(type) || {}),
         isDrawing: true
     }
 
@@ -141,6 +174,10 @@ newMeasure(type = 'measure', event) {
     measures[uuid] = new $lib.Measure($core, m, true)
     measures[uuid].onSelect = measureSelected
     measures[uuid].selected = false
+    measures[uuid]._origin = [
+        mouse.x !== undefined ? mouse.x : cx,
+        mouse.y !== undefined ? mouse.y : cy
+    ]
 
     $events.emit('tool-started', $core.uuid)
     $events.emit('scroll-lock', true)
@@ -191,6 +228,19 @@ propagate(name, data) {
     }
 }
 
+findHit(event) {
+    const list = Object.values(measures)
+        .filter(x => isPersistent(x) && !x.isDrawing)
+        .slice()
+        .reverse()
+    for (var m of list) {
+        if (m.collision() || m.pins.some(p => p.hover())) {
+            return m
+        }
+    }
+    return null
+}
+
 mousedown(event) {
     if (startDrawTool) {
         newMeasure(startDrawTool === true ? 'measure' : (startDrawTool || 'measure'), event)
@@ -209,14 +259,28 @@ mousedown(event) {
         return
     }
 
-    // If there is already a finished measure on screen, ANY click dismisses it
-    const existingUuids = Object.keys(measures)
-    if (existingUuids.length > 0) {
-        for (var u of existingUuids) {
-            removeMeasure(u)
+    // "Medida" (date & price) is transient: any click dismisses it
+    const transient = Object.values(measures).filter(x => isTransient(x))
+    if (transient.length > 0) {
+        for (var tm of transient) {
+            removeMeasure(tm.data.uuid)
         }
         $events.emit('update-layout')
         $events.emit('selection-event', null)
+    }
+
+    // Price/Date ranges behave like regular drawings: click to select
+    const hit = findHit(event)
+    const isDbl = event && event.detail === 2
+    if (hit) {
+        measureSelected(hit.data.uuid, isDbl)
+        if (isDbl) {
+            if (event) event.__toolCaptured = true
+            return
+        }
+    } else {
+        const hadSelected = Object.values(measures).some(x => x.selected)
+        if (hadSelected) measureSelected(null)
     }
 
     propagate('mousedown', event)
@@ -227,7 +291,35 @@ mouseup(event) {
 }
 
 mousemove(event) {
+    const drawingMeasure = Object.values(measures).find(x => x.isDrawing || x.pins.some(p => p.state === 'tracking'))
+    if (!drawingMeasure && !($core.hub?.isDrawingMode && $core.hub.isDrawingMode())) {
+        let anyHover = false
+        for (var m of Object.values(measures)) {
+            if (!isPersistent(m)) continue
+            const dragging = m.isDragging || m.pins.some(p => p.state === 'dragging')
+            if (dragging) {
+                m.hover = true
+                anyHover = true
+                continue
+            }
+            m.hover = m.collision() || m.pins.some(p => p.hover())
+            if (m.hover) anyHover = true
+        }
+        $events.emit('set-cursor', anyHover ? 'pointer' : 'crosshair')
+    }
     propagate('mousemove', event)
+}
+
+dblclick(event) {
+    if ($core.hub?.isDrawingMode && $core.hub.isDrawingMode()) return
+    const hit = findHit(event)
+    if (hit) {
+        measureSelected(hit.data.uuid, true)
+        if (event) {
+            event.__toolCaptured = true
+            if (event.preventDefault) event.preventDefault()
+        }
+    }
 }
 
 keydown(event) {
@@ -245,11 +337,20 @@ keydown(event) {
             $events.emit('hub:set-drawing-tool', null)
             return
         }
+        const s = Object.values(measures).find(x => x.selected && isPersistent(x))
+        if (s) {
+            removeMeasure(s.data.uuid)
+            $events.emit('selection-event', null)
+        }
+        return
     }
 
-    if (event.code === 'Backspace') {
-        let s = Object.values(measures).find(x => x.selected)
-        if (s) removeMeasure(s.data.uuid)
+    if (event.code === 'Backspace' || event.code === 'Delete') {
+        let s = Object.values(measures).find(x => x.selected && isPersistent(x))
+        if (s) {
+            removeMeasure(s.data.uuid)
+            $events.emit('selection-event', null)
+        }
     }
 }
 

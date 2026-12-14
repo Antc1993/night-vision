@@ -34,6 +34,46 @@
     let cross = DEFAULTS.cross;
     let candleUp = DEFAULTS.candleUp;
     let candleDw = DEFAULTS.candleDw;
+    let lineColor = "#31ce31";
+
+    // Chart-type dependent appearance ("candles" | "bars" | "baseline" |
+    // "applearea" | "line")
+    let chartKind = "candles";
+    let mainType = "Candles";
+
+    function resolveChartKind(type, p) {
+        const t = (type || "").toLowerCase();
+        if (
+            t.includes("candle") ||
+            t.includes("heikin") ||
+            t.includes("hollow") ||
+            (p && (p.colorBodyUp !== undefined || p.colorBodyDw !== undefined))
+        ) {
+            return "candles";
+        }
+        if (t === "bars" || t.includes("ohlc")) return "bars";
+        if (t === "baseline") return "baseline";
+        if (t === "applearea") return "applearea";
+        if (t.includes("area") || t.includes("spline") || t.includes("line")) {
+            return "line";
+        }
+        if (p && p.color !== undefined) return "line";
+        return "line";
+    }
+
+    $: isLineKind = chartKind === "line";
+    $: upLabel =
+        chartKind === "bars"
+            ? $t("chartSettings.barUp")
+            : chartKind === "baseline" || chartKind === "applearea"
+              ? $t("chartSettings.colorUp")
+              : $t("chartSettings.candleUp");
+    $: downLabel =
+        chartKind === "bars"
+            ? $t("chartSettings.barDown")
+            : chartKind === "baseline" || chartKind === "applearea"
+              ? $t("chartSettings.colorDown")
+              : $t("chartSettings.candleDown");
 
     let showGrid = true;
     let showCrosshair = true;
@@ -43,6 +83,92 @@
     let initialAuto = true;
     let scaleId = "A";
     let autoRange = null;
+
+    // Chart setting templates (saved in localStorage)
+    const TEMPLATES_KEY = "nvjs_chart_templates_v1";
+    let templates = [];
+    let templatesOpen = false;
+    let savingTemplate = false;
+    let templateName = "";
+
+    function loadTemplates() {
+        try {
+            const raw = localStorage.getItem(TEMPLATES_KEY);
+            const list = raw ? JSON.parse(raw) : [];
+            templates = Array.isArray(list) ? list : [];
+        } catch (e) {
+            templates = [];
+        }
+    }
+
+    function persistTemplates() {
+        try {
+            localStorage.setItem(TEMPLATES_KEY, JSON.stringify(templates));
+        } catch (e) {
+            /* storage unavailable */
+        }
+    }
+
+    function toggleTemplateMenu() {
+        templatesOpen = !templatesOpen;
+        savingTemplate = false;
+        if (templatesOpen) loadTemplates();
+    }
+
+    function startSaveTemplate() {
+        savingTemplate = true;
+        templateName = `Plantilla ${templates.length + 1}`;
+    }
+
+    function confirmSaveTemplate() {
+        const name = (templateName || "").trim();
+        if (!name) return;
+        const id =
+            Date.now().toString(36) +
+            Math.random().toString(36).slice(2, 6);
+        const tpl = {
+            id,
+            name,
+            data: {
+                back: color6(back),
+                grid: color6(grid),
+                cross: color6(cross),
+                candleUp: color6(candleUp),
+                candleDw: color6(candleDw),
+                lineColor: color6(lineColor),
+                showGrid,
+                showCrosshair,
+                autoScale,
+                logScale,
+            },
+        };
+        templates = [...templates, tpl];
+        persistTemplates();
+        savingTemplate = false;
+        templateName = "";
+    }
+
+    function removeTemplate(id, e) {
+        if (e) e.stopPropagation();
+        templates = templates.filter((t) => t.id !== id);
+        persistTemplates();
+    }
+
+    function applyTemplate(tpl) {
+        const d = tpl?.data || {};
+        if (d.back) back = d.back;
+        if (d.grid) grid = d.grid;
+        if (d.cross) cross = d.cross;
+        if (d.candleUp) candleUp = d.candleUp;
+        if (d.candleDw) candleDw = d.candleDw;
+        if (d.lineColor) lineColor = d.lineColor;
+        if (d.showGrid !== undefined) showGrid = !!d.showGrid;
+        if (d.showCrosshair !== undefined) showCrosshair = !!d.showCrosshair;
+        if (d.autoScale !== undefined) autoScale = !!d.autoScale;
+        if (d.logScale !== undefined) logScale = !!d.logScale;
+        templatesOpen = false;
+        savingTemplate = false;
+    }
 
     // Draggable position
     let modalX = 0;
@@ -82,11 +208,25 @@
         (cross = color6(props.colors.cross));
 
         let mainProps = hub.mainOv?.props || {};
+        mainType = hub.mainOv?.type || "Candles";
+        chartKind = resolveChartKind(mainType, mainProps);
+        lineColor = color6(
+            mainProps.color ||
+                (chartKind === "line" ? mainProps.color1 || mainProps.colorValue : null) ||
+                "#31ce31",
+        );
         candleUp = color6(
-            mainProps.colorBodyUp || mainProps.colorUp || props.colors.candleUp,
+            mainProps.colorBodyUp ||
+                mainProps.colorUp ||
+                mainProps.colorTop ||
+                props.colors.candleUp,
         );
         candleDw = color6(
-            mainProps.colorBodyDw || mainProps.colorDw || props.colors.candleDw,
+            mainProps.colorBodyDw ||
+                mainProps.colorDw ||
+                mainProps.colorBottom ||
+                mainProps.colorDown ||
+                props.colors.candleDw,
         );
 
         let cs = props.chartSettings || {};
@@ -105,6 +245,9 @@
                 : null;
 
         activeTab = "appearance";
+        templatesOpen = false;
+        savingTemplate = false;
+        loadTemplates();
 
         let chartW =
             (layout?.width && layout.width > 200 ? layout.width : window.innerWidth) || 800;
@@ -120,6 +263,8 @@
 
     function onCancel() {
         open = false;
+        templatesOpen = false;
+        savingTemplate = false;
         window.removeEventListener("keydown", onKeyDown);
     }
 
@@ -155,18 +300,23 @@
 
     function onAccept() {
         events.emitSpec("chart", "apply-chart-settings", {
+            chartType: mainType,
+            chartKind,
             colors: {
                 back: color6(back),
                 grid: color6(grid),
                 cross: color6(cross),
                 candleUp: color6(candleUp),
                 candleDw: color6(candleDw),
+                lineColor: color6(lineColor),
             },
             showGrid,
             showCrosshair,
         });
         applyScale();
         open = false;
+        templatesOpen = false;
+        savingTemplate = false;
         window.removeEventListener("keydown", onKeyDown);
     }
 
@@ -176,6 +326,7 @@
         (cross = DEFAULTS.cross);
         (candleUp = DEFAULTS.candleUp);
         (candleDw = DEFAULTS.candleDw);
+        lineColor = "#31ce31";
         showGrid = true;
         showCrosshair = true;
     }
@@ -279,21 +430,31 @@
                     </div>
                 </div>
 
-                <div class="nvjs-cs-row">
-                    <span>{$t("chartSettings.candleUp")}</span>
-                    <div class="nvjs-cs-color">
-                        <input type="color" bind:value={candleUp} />
-                        <span>{candleUp}</span>
+                {#if isLineKind}
+                    <div class="nvjs-cs-row">
+                        <span>{$t("common.lineColor")}</span>
+                        <div class="nvjs-cs-color">
+                            <input type="color" bind:value={lineColor} />
+                            <span>{lineColor}</span>
+                        </div>
                     </div>
-                </div>
+                {:else}
+                    <div class="nvjs-cs-row">
+                        <span>{upLabel}</span>
+                        <div class="nvjs-cs-color">
+                            <input type="color" bind:value={candleUp} />
+                            <span>{candleUp}</span>
+                        </div>
+                    </div>
 
-                <div class="nvjs-cs-row">
-                    <span>{$t("chartSettings.candleDown")}</span>
-                    <div class="nvjs-cs-color">
-                        <input type="color" bind:value={candleDw} />
-                        <span>{candleDw}</span>
+                    <div class="nvjs-cs-row">
+                        <span>{downLabel}</span>
+                        <div class="nvjs-cs-color">
+                            <input type="color" bind:value={candleDw} />
+                            <span>{candleDw}</span>
+                        </div>
                     </div>
-                </div>
+                {/if}
 
                 <div class="nvjs-cs-divider"></div>
 
@@ -323,6 +484,79 @@
 
         <!-- Footer -->
         <div class="nvjs-cs-footer">
+            <div class="nvjs-cs-template">
+                <button
+                    class="nvjs-cs-btn ghost nvjs-cs-template-btn"
+                    class:active={templatesOpen}
+                    on:click={toggleTemplateMenu}
+                >
+                    {$t("common.template")}
+                    <span class="nvjs-cs-caret">⌵</span>
+                </button>
+                {#if templatesOpen}
+                    <!-- svelte-ignore a11y-no-static-element-interactions -->
+                    <div
+                        class="nvjs-cs-template-menu"
+                        on:mousedown|stopPropagation
+                    >
+                        {#if savingTemplate}
+                            <div class="nvjs-cs-template-save">
+                                <input
+                                    type="text"
+                                    class="nvjs-cs-template-input"
+                                    placeholder={$t("chartSettings.templateName")}
+                                    bind:value={templateName}
+                                    on:keydown={(e) => {
+                                        if (e.key === "Enter") confirmSaveTemplate();
+                                        if (e.key === "Escape") {
+                                            e.stopPropagation();
+                                            savingTemplate = false;
+                                        }
+                                    }}
+                                />
+                                <button
+                                    class="nvjs-cs-btn primary"
+                                    on:click={confirmSaveTemplate}
+                                >
+                                    {$t("chartSettings.save")}
+                                </button>
+                            </div>
+                        {:else}
+                            <button
+                                class="nvjs-cs-template-item nvjs-cs-template-save-btn"
+                                on:click={startSaveTemplate}
+                            >
+                                {$t("chartSettings.saveTemplate")}
+                            </button>
+                            <div class="nvjs-cs-template-sep"></div>
+                            {#if templates.length === 0}
+                                <div class="nvjs-cs-template-empty">
+                                    {$t("chartSettings.noTemplates")}
+                                </div>
+                            {:else}
+                                {#each templates as tpl (tpl.id)}
+                                    <div class="nvjs-cs-template-row">
+                                        <button
+                                            class="nvjs-cs-template-name"
+                                            title={tpl.name}
+                                            on:click={() => applyTemplate(tpl)}
+                                        >
+                                            {tpl.name}
+                                        </button>
+                                        <button
+                                            class="nvjs-cs-template-del"
+                                            title={$t("chartSettings.deleteTemplate")}
+                                            on:click={(e) => removeTemplate(tpl.id, e)}
+                                        >
+                                            ×
+                                        </button>
+                                    </div>
+                                {/each}
+                            {/if}
+                        {/if}
+                    </div>
+                {/if}
+            </div>
             <button class="nvjs-cs-btn ghost" on:click={resetDefaults}>
                 {$t("chartSettings.resetDefaults")}
             </button>
@@ -566,5 +800,135 @@
     .nvjs-cs-btn.primary:hover {
         background: #1e53e5;
         border-color: #1e53e5;
+    }
+
+    /* Templates dropdown */
+    .nvjs-cs-template {
+        position: relative;
+    }
+
+    .nvjs-cs-template-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    .nvjs-cs-template-btn.active {
+        color: #ffffff;
+        background: #2a2e39;
+    }
+
+    .nvjs-cs-caret {
+        font-size: 10px;
+        line-height: 1;
+        color: #787b86;
+    }
+
+    .nvjs-cs-template-menu {
+        position: absolute;
+        left: 0;
+        bottom: calc(100% + 6px);
+        min-width: 220px;
+        max-width: 300px;
+        background: #1e222d;
+        border: 1px solid #363c4e;
+        border-radius: 6px;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.8);
+        padding: 6px;
+        z-index: 20;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .nvjs-cs-template-item,
+    .nvjs-cs-template-name {
+        background: transparent;
+        border: none;
+        color: #d1d4dc;
+        font-family: inherit;
+        font-size: 12px;
+        text-align: left;
+        padding: 7px 9px;
+        border-radius: 4px;
+        cursor: pointer;
+        flex: 1;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .nvjs-cs-template-item:hover,
+    .nvjs-cs-template-name:hover {
+        background: #2a2e39;
+        color: #ffffff;
+    }
+
+    .nvjs-cs-template-save-btn {
+        color: #6ea8ff;
+        font-weight: 600;
+    }
+
+    .nvjs-cs-template-sep {
+        height: 1px;
+        background: #2a2e39;
+        margin: 4px 2px;
+    }
+
+    .nvjs-cs-template-empty {
+        padding: 7px 9px;
+        font-size: 11px;
+        color: #787b86;
+    }
+
+    .nvjs-cs-template-row {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+    }
+
+    .nvjs-cs-template-del {
+        background: transparent;
+        border: none;
+        color: #787b86;
+        cursor: pointer;
+        font-size: 15px;
+        line-height: 1;
+        padding: 4px 6px;
+        border-radius: 4px;
+        flex: none;
+    }
+
+    .nvjs-cs-template-del:hover {
+        background: rgba(242, 54, 69, 0.2);
+        color: #f23645;
+    }
+
+    .nvjs-cs-template-save {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 2px;
+    }
+
+    .nvjs-cs-template-input {
+        flex: 1;
+        min-width: 0;
+        background: #131722;
+        border: 1px solid #363c4e;
+        border-radius: 4px;
+        color: #d1d4dc;
+        font-family: inherit;
+        font-size: 12px;
+        padding: 5px 8px;
+        outline: none;
+    }
+
+    .nvjs-cs-template-input:focus {
+        border-color: #2962ff;
+    }
+
+    .nvjs-cs-btn {
+        white-space: nowrap;
     }
 </style>

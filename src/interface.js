@@ -350,7 +350,8 @@ class NightVision {
                 timeframe: this.timeframe || (mainOv?.settings?.timeFrame),
                 timezone: this.timezone,
                 range: options.includeRange ? this.range : undefined,
-                colors: this.colors ? JSON.parse(JSON.stringify(this.colors)) : {},
+                colors: JSON.parse(JSON.stringify(this.hub?.chartColors || this.colors || {})),
+                chartSettings: JSON.parse(JSON.stringify(this.hub?.chartSettings || {})),
                 toolDefaults: JSON.parse(JSON.stringify(this.hub?.toolDefaults || {})),
                 mainOverlay: mainOv ? {
                     type: mainOv.type,
@@ -433,6 +434,18 @@ class NightVision {
             }
             if (layoutData.chart.colors) {
                 this.colors = Object.assign(this.colors || {}, layoutData.chart.colors)
+                if (this.hub) {
+                    this.hub.chartColors = Object.assign(
+                        {}, this.hub.chartColors || {}, layoutData.chart.colors
+                    )
+                }
+            }
+            if (layoutData.chart.chartSettings) {
+                if (this.hub) {
+                    this.hub.chartSettings = JSON.parse(
+                        JSON.stringify(layoutData.chart.chartSettings)
+                    )
+                }
             }
             if (layoutData.chart.toolDefaults && this.hub) {
                 this.hub.toolDefaults = Object.assign(
@@ -532,6 +545,11 @@ class NightVision {
             this.hub.mainPaneId = 0
         }
         await this.hub.loadScripts()
+        if (layoutData.chart?.chartSettings) {
+            this.events.emitSpec(
+                'chart', 'set-chart-settings', layoutData.chart.chartSettings
+            )
+        }
         this.update('full')
 
         this.events.emit('layout-loaded', layoutData)

@@ -92,10 +92,15 @@
     events.on("chart:update-layout", update);
     events.on("chart:full-update", fullUpdate);
     events.on("chart:apply-chart-settings", onApplyChartSettings);
+    events.on("chart:set-chart-settings", onSetChartSettings);
     events.on("chart:zoom-selection", onZoomSelection);
     events.on("chart:zoom-out", onZoomOut);
 
     onMount(() => {
+        hub.chartColors = Object.assign({}, props.colors || {});
+        if (!hub.chartSettings) {
+            hub.chartSettings = Object.assign({}, props.chartSettings || {});
+        }
         hub.calcSubset(range);
         hub.detectMain();
         hub.loadScripts(range, scan.tf, true);
@@ -283,6 +288,16 @@
 
     // Applied from the chart settings modal
 
+    // Restored from a saved layout / template
+    function onSetChartSettings(cs) {
+        if (!cs) return;
+        props = Object.assign({}, props, {
+            chartSettings: Object.assign({}, props.chartSettings, cs),
+        });
+        hub.chartSettings = JSON.parse(JSON.stringify(props.chartSettings));
+        update();
+    }
+
     async function onApplyChartSettings(data) {
         if (!data) return;
         let source = data.detail || data;
@@ -294,23 +309,76 @@
 
         // Keep the shared palette in sync (it is mutated by NightVision)
         Object.assign(props.colors, colors);
+        if (colors.candleUp) props.colors.wickUp = colors.candleUp;
+        if (colors.candleDw) props.colors.wickDw = colors.candleDw;
         props = Object.assign({}, props, {
             colors: Object.assign({}, props.colors),
             chartSettings,
         });
+        // Expose for layout/template saving
+        hub.chartSettings = JSON.parse(JSON.stringify(chartSettings));
+        hub.chartColors = JSON.parse(JSON.stringify(props.colors));
 
-        // Main candles overlay colors
-        if (hub.mainOv && (colors.candleUp || colors.candleDw)) {
-            events.emitSpec("hub", "update-script-props", {
-                paneId: hub.mainPaneId,
-                ov: hub.mainOv,
-                props: {
+        // Main overlay colors, adapted to the current chart type
+        if (hub.mainOv) {
+            const type = (hub.mainOv.type || "").toLowerCase();
+            const p = hub.mainOv.props || {};
+            const isCandle =
+                type.includes("candle") ||
+                type.includes("heikin") ||
+                type.includes("hollow") ||
+                p.colorBodyUp !== undefined ||
+                p.colorBodyDw !== undefined;
+            const isBars = type === "bars" || type.includes("ohlc");
+            const isBaseline = type === "baseline";
+            const isAppleArea = type === "applearea";
+
+            let next = null;
+            if (isCandle && (colors.candleUp || colors.candleDw)) {
+                next = {
                     colorBodyUp: colors.candleUp,
                     colorBodyDw: colors.candleDw,
+                    // Wicks and borders follow the body color
+                    colorWickUp: colors.candleUp,
+                    colorWickDw: colors.candleDw,
+                    colorBorderUp: colors.candleUp,
+                    colorBorderDw: colors.candleDw,
+                };
+            } else if (isBars && (colors.candleUp || colors.candleDw)) {
+                next = {
                     colorUp: colors.candleUp,
                     colorDw: colors.candleDw,
-                },
-            });
+                };
+            } else if (isBaseline && (colors.candleUp || colors.candleDw)) {
+                next = {
+                    colorTop: colors.candleUp,
+                    colorBottom: colors.candleDw,
+                };
+            } else if (isAppleArea && (colors.candleUp || colors.candleDw)) {
+                next = {
+                    colorUp: colors.candleUp,
+                    colorDown: colors.candleDw,
+                };
+            } else if (colors.lineColor !== undefined) {
+                if ("color" in p || (!("color1" in p) && !("colorValue" in p))) {
+                    next = { color: colors.lineColor };
+                } else if ("color1" in p) {
+                    next = { color1: colors.lineColor };
+                } else if ("colorValue" in p) {
+                    next = { colorValue: colors.lineColor };
+                }
+                // Area fill gradients follow the line color
+                if (next && "back1" in p) next.back1 = colors.lineColor + "15";
+                if (next && "back2" in p) next.back2 = colors.lineColor + "01";
+            }
+
+            if (next) {
+                events.emitSpec("hub", "update-script-props", {
+                    paneId: hub.mainPaneId,
+                    ov: hub.mainOv,
+                    props: next,
+                });
+            }
         }
 
         // Let Svelte propagate the new props (CSS colors), then redraw

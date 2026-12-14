@@ -25,8 +25,8 @@
     const shapesGroupTools = ["rectangle", "circle", "ellipse", "arc", "triangle", "path", "brush", "highlighter"];
     const textGroupTools = ["text", "anchored-text", "note", "anchored-note", "callout", "comment", "price-label", "price-note", "signal", "flag"];
     const volumeGroupTools = ["volume-profile"];
-    const projectionGroupTools = ["long", "short", "volume-profile", "anchored-vwap"];
-    const measureGroupTools = ["measure", "price-range", "date-range"];
+    const projectionGroupTools = ["long", "short", "volume-profile", "anchored-vwap", "price-range", "date-range", "date-price-range"];
+    const measureGroupTools = ["price-range", "date-range", "date-price-range"];
     const textFlyoutTools = [
         { type: "text", label: "tool.textShort" },
         { type: "anchored-text", label: "tool.textAnchored" },
@@ -55,7 +55,6 @@
         shapes: "rectangle",
         text: "text",
         projection: "volume-profile",
-        measure: "measure",
         pattern: "xabcd"
     };
 
@@ -71,7 +70,6 @@
     $: projectionTool = projectionGroupTools.includes(activeTool)
         ? activeTool
         : lastUsed.projection;
-    $: measureTool = measureGroupTools.includes(activeTool) ? activeTool : lastUsed.measure;
     $: patternTool = patternGroupTools.includes(activeTool) ? activeTool : lastUsed.pattern;
 
     function getFibGannTitle(tool) {
@@ -116,13 +114,10 @@
         if (tool === "long") return $t("tool.long");
         if (tool === "short") return $t("tool.short");
         if (tool === "anchored-vwap") return $t("tool.anchoredVwap");
-        return $t("tool.volumeProfile");
-    }
-
-    function getMeasureTitle(tool) {
         if (tool === "price-range") return $t("tool.priceRange");
         if (tool === "date-range") return $t("tool.dateRange");
-        return $t("tool.datePriceRange");
+        if (tool === "date-price-range") return $t("tool.datePriceRange");
+        return $t("tool.volumeProfile");
     }
 
     function selectPatternGroup() {
@@ -162,7 +157,6 @@
         if (shapesGroupTools.includes(tool)) return "shapes";
         if (patternGroupTools.includes(tool)) return "pattern";
         if (projectionGroupTools.includes(tool)) return "projection";
-        if (measureGroupTools.includes(tool)) return "measure";
         if (tool.startsWith("gann-")) return "fibgann";
         if (textGroupTools.includes(tool)) return "text";
         if (positionGroupTools.includes(tool)) return "position";
@@ -308,6 +302,8 @@
             events.emit("tool-fibo-wedge", "nada");
         } else if (type === "fibo-extension") {
             events.emit("tool-fibo-extension", "nada");
+        } else if (type === "measure") {
+            events.emit("tool-measure", "measure");
         } else if (measureGroupTools.includes(type)) {
             events.emit("tool-measure", type);
         }
@@ -1383,6 +1379,28 @@
                     <path d="M4 19C8 17 10 11 14 10S19 6 21 5"></path>
                     <circle cx="4" cy="19" r="2" fill="currentColor"></circle>
                 </svg>
+            {:else if projectionTool === "price-range"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="3" x2="12" y2="21"></line>
+                    <path d="M8 7l4-4 4 4"></path>
+                    <path d="M8 17l4 4 4-4"></path>
+                    <line x1="7" y1="12" x2="17" y2="12"></line>
+                </svg>
+            {:else if projectionTool === "date-range"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="3" y1="12" x2="21" y2="12"></line>
+                    <path d="M7 8l-4 4 4 4"></path>
+                    <path d="M17 8l4 4-4 4"></path>
+                    <line x1="12" y1="7" x2="12" y2="17"></line>
+                </svg>
+            {:else if projectionTool === "date-price-range"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="4" y="4" width="16" height="16" rx="1"></rect>
+                    <line x1="12" y1="19" x2="12" y2="6"></line>
+                    <path d="M9.5 8.5L12 6l2.5 2.5"></path>
+                    <line x1="5" y1="12" x2="18" y2="12"></line>
+                    <path d="M15.5 9.5L18 12l-2.5 2.5"></path>
+                </svg>
             {:else}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                     <line x1="4" y1="3" x2="4" y2="21"></line>
@@ -1471,6 +1489,55 @@
                     </span>
                     <span>{$t("tool.anchoredVwap")}</span>
                 </button>
+
+                <div class="nvjs-tb-flyout-divider"></div>
+                <div class="nvjs-tb-flyout-header">{$t("group.measure")}</div>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={projectionTool === "price-range"}
+                    on:click={() => selectTool("price-range", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="12" y1="3" x2="12" y2="21"></line>
+                            <path d="M8 7l4-4 4 4"></path>
+                            <path d="M8 17l4 4 4-4"></path>
+                            <line x1="7" y1="12" x2="17" y2="12"></line>
+                        </svg>
+                    </span>
+                    <span>{$t("tool.priceRange")}</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={projectionTool === "date-range"}
+                    on:click={() => selectTool("date-range", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="3" y1="12" x2="21" y2="12"></line>
+                            <path d="M7 8l-4 4 4 4"></path>
+                            <path d="M17 8l4 4-4 4"></path>
+                            <line x1="12" y1="7" x2="12" y2="17"></line>
+                        </svg>
+                    </span>
+                    <span>{$t("tool.dateRange")}</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={projectionTool === "date-price-range"}
+                    on:click={() => selectTool("date-price-range", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="4" y="4" width="16" height="16" rx="1"></rect>
+                            <line x1="12" y1="19" x2="12" y2="6"></line>
+                            <path d="M9.5 8.5L12 6l2.5 2.5"></path>
+                            <line x1="5" y1="12" x2="18" y2="12"></line>
+                            <path d="M15.5 9.5L18 12l-2.5 2.5"></path>
+                        </svg>
+                    </span>
+                    <span>{$t("tool.datePriceRange")}</span>
+                </button>
             </div>
         {/if}
     </div>
@@ -1515,105 +1582,24 @@
         {/if}
     </div>
 
-    <!-- 7. Measure / Range tools -->
-    <div class="nvjs-tb-item-wrapper has-arrow">
+    <!-- 7. Measure (Medida: transient date & price measure) -->
+    <div class="nvjs-tb-item-wrapper">
         <button
             class="nvjs-tb-btn"
-            class:active={measureGroupTools.includes(activeTool)}
-            on:click={() => selectTool(measureTool, "nada")}
-            title={getMeasureTitle(measureTool)}
+            class:active={activeTool === "measure"}
+            on:click={() => selectTool("measure", "nada")}
+            title={$t("tool.measure")}
         >
-            {#if measureTool === "price-range"}
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="12" y1="3" x2="12" y2="21"></line>
-                    <path d="M8 7l4-4 4 4"></path>
-                    <path d="M8 17l4 4 4-4"></path>
-                    <line x1="7" y1="12" x2="17" y2="12"></line>
-                </svg>
-            {:else if measureTool === "date-range"}
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="3" y1="12" x2="21" y2="12"></line>
-                    <path d="M7 8l-4 4 4 4"></path>
-                    <path d="M17 8l4 4-4 4"></path>
-                    <line x1="12" y1="7" x2="12" y2="17"></line>
-                </svg>
-            {:else}
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M14.5 3.5L3.5 14.5a1.4 1.4 0 0 0 0 2l4 4a1.4 1.4 0 0 0 2 0L20.5 9.5a1.4 1.4 0 0 0 0-2l-4-4a1.4 1.4 0 0 0-2 0z"></path>
-                    <line x1="13" y1="5" x2="15.5" y2="7.5"></line>
-                    <line x1="11" y1="7" x2="12.5" y2="8.5"></line>
-                    <line x1="9" y1="9" x2="11.5" y2="11.5"></line>
-                    <line x1="7" y1="11" x2="8.5" y2="12.5"></line>
-                    <line x1="5" y1="13" x2="7.5" y2="15.5"></line>
-                </svg>
-            {/if}
-        </button>
-        <button
-            class="nvjs-tb-arrow-btn"
-            class:active={openFlyout === "measure-group"}
-            on:click={(e) => toggleFlyout("measure-group", e)}
-            title={getMeasureTitle(measureTool)}
-        >
-            <svg width="7" height="7" viewBox="0 0 24 24" fill="currentColor">
-                <polygon points="0,0 24,12 0,24"></polygon>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14.5 3.5L3.5 14.5a1.4 1.4 0 0 0 0 2l4 4a1.4 1.4 0 0 0 2 0L20.5 9.5a1.4 1.4 0 0 0 0-2l-4-4a1.4 1.4 0 0 0-2 0z"></path>
+                <line x1="13" y1="5" x2="15.5" y2="7.5"></line>
+                <line x1="11" y1="7" x2="12.5" y2="8.5"></line>
+                <line x1="9" y1="9" x2="11.5" y2="11.5"></line>
+                <line x1="7" y1="11" x2="8.5" y2="12.5"></line>
+                <line x1="5" y1="13" x2="7.5" y2="15.5"></line>
             </svg>
         </button>
-
-        {#if openFlyout === "measure-group"}
-            <div class="nvjs-tb-flyout">
-                <div class="nvjs-tb-flyout-header">{$t("group.measure")}</div>
-                <button
-                    class="nvjs-tb-flyout-item"
-                    class:selected={measureTool === "price-range"}
-                    on:click={() => selectTool("price-range", "nada")}
-                >
-                    <span class="nvjs-flyout-icon">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                            <line x1="12" y1="3" x2="12" y2="21"></line>
-                            <path d="M8 7l4-4 4 4"></path>
-                            <path d="M8 17l4 4 4-4"></path>
-                            <line x1="7" y1="12" x2="17" y2="12"></line>
-                        </svg>
-                    </span>
-                    <span>{$t("tool.priceRange")}</span>
-                </button>
-                <button
-                    class="nvjs-tb-flyout-item"
-                    class:selected={measureTool === "date-range"}
-                    on:click={() => selectTool("date-range", "nada")}
-                >
-                    <span class="nvjs-flyout-icon">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                            <line x1="3" y1="12" x2="21" y2="12"></line>
-                            <path d="M7 8l-4 4 4 4"></path>
-                            <path d="M17 8l4 4-4 4"></path>
-                            <line x1="12" y1="7" x2="12" y2="17"></line>
-                        </svg>
-                    </span>
-                    <span>{$t("tool.dateRange")}</span>
-                </button>
-                <button
-                    class="nvjs-tb-flyout-item"
-                    class:selected={measureTool === "measure"}
-                    on:click={() => selectTool("measure", "nada")}
-                >
-                    <span class="nvjs-flyout-icon">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M14.5 3.5L3.5 14.5a1.4 1.4 0 0 0 0 2l4 4a1.4 1.4 0 0 0 2 0L20.5 9.5a1.4 1.4 0 0 0 0-2l-4-4a1.4 1.4 0 0 0-2 0z"></path>
-                            <line x1="13" y1="5" x2="15.5" y2="7.5"></line>
-                            <line x1="11" y1="7" x2="12.5" y2="8.5"></line>
-                            <line x1="9" y1="9" x2="11.5" y2="11.5"></line>
-                            <line x1="7" y1="11" x2="8.5" y2="12.5"></line>
-                            <line x1="5" y1="13" x2="7.5" y2="15.5"></line>
-                        </svg>
-                    </span>
-                    <span>{$t("tool.datePriceRange")}</span>
-                </button>
-            </div>
-        {/if}
     </div>
-
-    <div class="nvjs-tb-divider"></div>
 
     <!-- 7b. Zoom in / out -->
     <div class="nvjs-tb-item-wrapper">

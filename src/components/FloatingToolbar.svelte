@@ -59,6 +59,177 @@
     let modalDragging = false;
     let modalDragStart = { x: 0, y: 0 };
 
+    // Tool style templates (saved in localStorage per tool type)
+    const TOOL_TEMPLATES_KEY = "nvjs_tool_templates_v1";
+    const TOOL_DEFAULT_KEY = "nvjs_tool_default_templates_v1";
+    let templatesOpen = false;
+    let savingTemplate = false;
+    let templateName = "";
+    let toolTemplates = [];
+    let quickSaving = false;
+    let quickTemplateName = "";
+
+    function readDefaultToolTemplates() {
+        try {
+            const raw = localStorage.getItem(TOOL_DEFAULT_KEY);
+            const all = raw ? JSON.parse(raw) : {};
+            return all && typeof all === "object" ? all : {};
+        } catch (e) {
+            return {};
+        }
+    }
+
+    function setDefaultToolTemplate(key, id) {
+        const all = readDefaultToolTemplates();
+        if (id) all[key] = id;
+        else delete all[key];
+        try {
+            localStorage.setItem(TOOL_DEFAULT_KEY, JSON.stringify(all));
+        } catch (e) {
+            /* storage unavailable */
+        }
+    }
+
+    function getDefaultToolTemplateId(key) {
+        return readDefaultToolTemplates()[key] || null;
+    }
+
+    function templateGroupKey(type) {
+        const t = type || "";
+        if (["measure", "range", "price-range", "date-range", "date-price-range"].includes(t)) {
+            return "ranges";
+        }
+        return t;
+    }
+
+    function readAllToolTemplates() {
+        try {
+            const raw = localStorage.getItem(TOOL_TEMPLATES_KEY);
+            const all = raw ? JSON.parse(raw) : {};
+            return all && typeof all === "object" ? all : {};
+        } catch (e) {
+            return {};
+        }
+    }
+
+    function loadToolTemplates() {
+        const all = readAllToolTemplates();
+        const key = templateGroupKey(selectedTool?.type);
+        const list = all[key];
+        toolTemplates = Array.isArray(list) ? list : [];
+    }
+
+    function persistToolTemplates(key, list) {
+        const all = readAllToolTemplates();
+        all[key] = list;
+        try {
+            localStorage.setItem(TOOL_TEMPLATES_KEY, JSON.stringify(all));
+        } catch (e) {
+            /* storage unavailable */
+        }
+    }
+
+    function toggleTemplateMenu() {
+        templatesOpen = !templatesOpen;
+        savingTemplate = false;
+        if (templatesOpen) loadToolTemplates();
+    }
+
+    function startSaveTemplate() {
+        savingTemplate = true;
+        templateName = `Plantilla ${toolTemplates.length + 1}`;
+    }
+
+    function saveToolTemplate(name) {
+        const key = templateGroupKey(selectedTool?.type);
+        const all = readAllToolTemplates();
+        const list = Array.isArray(all[key]) ? all[key].slice() : [];
+        const tpl = {
+            id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+            name,
+            settings: JSON.parse(JSON.stringify(toolSettings || {})),
+        };
+        list.push(tpl);
+        persistToolTemplates(key, list);
+        // The latest saved template becomes the default one
+        setDefaultToolTemplate(key, tpl.id);
+        toolTemplates = list;
+        return tpl;
+    }
+
+    function confirmSaveTemplate() {
+        const name = (templateName || "").trim();
+        if (!name) return;
+        saveToolTemplate(name);
+        savingTemplate = false;
+        templateName = "";
+    }
+
+    function removeToolTemplate(id, e) {
+        if (e) e.stopPropagation();
+        const key = templateGroupKey(selectedTool?.type);
+        const all = readAllToolTemplates();
+        const source = Array.isArray(all[key]) ? all[key] : [];
+        const list = source.filter((t) => t.id !== id);
+        persistToolTemplates(key, list);
+        if (getDefaultToolTemplateId(key) === id) {
+            const next = list.length ? list[list.length - 1].id : null;
+            setDefaultToolTemplate(key, next);
+        }
+        toolTemplates = list;
+    }
+
+    function applyToolTemplate(tpl) {
+        if (!tpl) return;
+        const saved = JSON.parse(JSON.stringify(tpl.settings || {}));
+        toolSettings = Object.assign({}, toolSettings, saved);
+        if (selectedTool) {
+            selectedTool.settings = Object.assign({}, selectedTool.settings || {}, saved);
+        }
+        emitUpdate(false);
+        templatesOpen = false;
+        savingTemplate = false;
+        activePopover = null;
+        quickSaving = false;
+    }
+
+    // Quick toolbar "more" menu (templates like in TV)
+    function toggleMorePopover(e) {
+        if (e) e.stopPropagation();
+        const next = activePopover === "more" ? null : "more";
+        activePopover = next;
+        quickSaving = false;
+        if (next === "more") loadToolTemplates();
+    }
+
+    function quickStartSave() {
+        quickSaving = true;
+        loadToolTemplates();
+        quickTemplateName = `Plantilla ${toolTemplates.length + 1}`;
+    }
+
+    function confirmQuickSave() {
+        const name = (quickTemplateName || "").trim();
+        if (!name) return;
+        saveToolTemplate(name);
+        quickSaving = false;
+        quickTemplateName = "";
+        activePopover = null;
+    }
+
+    function applyDefaultToolTemplate() {
+        const key = templateGroupKey(selectedTool?.type);
+        const all = readAllToolTemplates();
+        const list = Array.isArray(all[key]) ? all[key] : [];
+        if (!list.length) {
+            activePopover = null;
+            return;
+        }
+        const defId = getDefaultToolTemplateId(key);
+        const tpl = list.find((t) => t.id === defId) || list[0];
+        applyToolTemplate(tpl);
+    }
+
     const TEXT_TYPES = [
         "text",
         "anchored-text",
@@ -117,6 +288,7 @@
         measure: MeasureStyle,
         "price-range": MeasureStyle,
         "date-range": MeasureStyle,
+        "date-price-range": MeasureStyle,
         range: MeasureStyle,
         text: TextStyle,
         "price-label": TextStyle,
@@ -182,6 +354,7 @@
             "measure",
             "price-range",
             "date-range",
+            "date-price-range",
             "range",
             "position",
             "long",
@@ -301,11 +474,13 @@
                 return $t("tool.fibExtension");
             case "measure":
             case "range":
-                return $t("tool.datePriceRange");
+                return $t("tool.measure");
             case "price-range":
                 return $t("tool.priceRange");
             case "date-range":
                 return $t("tool.dateRange");
+            case "date-price-range":
+                return $t("tool.datePriceRange");
             case "text":
                 return $t("tool.text");
             case "volume-profile":
@@ -340,6 +515,9 @@
     }
 
     function onSelection(data) {
+        templatesOpen = false;
+        savingTemplate = false;
+        quickSaving = false;
         if (data && data.type != null) {
             selectedTool = data;
             visible = true;
@@ -472,6 +650,9 @@
             selectedTool = null;
             settingsOpen = false;
             activePopover = null;
+            templatesOpen = false;
+            savingTemplate = false;
+            quickSaving = false;
             events.emit("chart:layout-changed");
         }
     }
@@ -551,9 +732,13 @@
     function onAccept() {
         emitUpdate(activeTab === "coordinates");
         settingsOpen = false;
+        templatesOpen = false;
+        savingTemplate = false;
     }
 
     function onCancel() {
+        templatesOpen = false;
+        savingTemplate = false;
         if (originalSnapshot && selectedTool) {
             const payload = {
                 uuid: selectedTool.uuid,
@@ -892,6 +1077,86 @@
                 <line x1="14" y1="11" x2="14" y2="17"></line>
             </svg>
         </button>
+
+        <!-- More / Templates (⋯) -->
+        <div class="btn-popover-anchor">
+            <button
+                type="button"
+                class="toolbar-btn"
+                class:active={activePopover === "more"}
+                on:click={toggleMorePopover}
+                title={$t("common.template")}
+            >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                    <circle cx="5" cy="12" r="1.7"></circle>
+                    <circle cx="12" cy="12" r="1.7"></circle>
+                    <circle cx="19" cy="12" r="1.7"></circle>
+                </svg>
+            </button>
+
+            {#if activePopover === "more"}
+                <!-- svelte-ignore a11y-no-static-element-interactions -->
+                <div
+                    class="tv-popover-panel more-popover"
+                    on:mousedown|stopPropagation
+                >
+                    {#if quickSaving}
+                        <div class="more-save-row">
+                            <input
+                                type="text"
+                                class="more-template-input"
+                                placeholder={$t("template.name")}
+                                bind:value={quickTemplateName}
+                                on:keydown={(e) => {
+                                    if (e.key === "Enter") confirmQuickSave();
+                                    if (e.key === "Escape") {
+                                        e.stopPropagation();
+                                        quickSaving = false;
+                                    }
+                                }}
+                            />
+                            <button
+                                type="button"
+                                class="more-save-confirm"
+                                on:click={confirmQuickSave}
+                            >
+                                {$t("template.saveBtn")}
+                            </button>
+                        </div>
+                    {:else}
+                        <button
+                            type="button"
+                            class="more-menu-item"
+                            on:click={quickStartSave}
+                        >
+                            {$t("template.saveDrawing")}
+                        </button>
+                        <button
+                            type="button"
+                            class="more-menu-item"
+                            class:disabled={toolTemplates.length === 0}
+                            disabled={toolTemplates.length === 0}
+                            on:click={applyDefaultToolTemplate}
+                        >
+                            {$t("template.applyDefault")}
+                        </button>
+                        {#if toolTemplates.length > 0}
+                            <div class="more-sep"></div>
+                            {#each toolTemplates as tpl (tpl.id)}
+                                <button
+                                    type="button"
+                                    class="more-menu-item more-template-item"
+                                    title={tpl.name}
+                                    on:click={() => applyToolTemplate(tpl)}
+                                >
+                                    {tpl.name}
+                                </button>
+                            {/each}
+                        {/if}
+                    {/if}
+                </div>
+            {/if}
+        </div>
     </div>
 
     <!-- TradingView Style Modal Dialog -->
@@ -954,9 +1219,83 @@
             <!-- Modal Footer -->
             <div class="tv-modal-footer">
                 <div class="tv-footer-left">
-                    <button class="tv-btn-template">
-                        {$t("common.template")} <span class="tv-arrow-down">⌵</span>
-                    </button>
+                    <div class="tv-template-wrap">
+                        <button
+                            type="button"
+                            class="tv-btn-template"
+                            class:active={templatesOpen}
+                            on:click={toggleTemplateMenu}
+                        >
+                            {$t("common.template")} <span class="tv-arrow-down">⌵</span>
+                        </button>
+                        {#if templatesOpen}
+                            <!-- svelte-ignore a11y-no-static-element-interactions -->
+                            <div
+                                class="tv-template-menu"
+                                on:mousedown|stopPropagation
+                            >
+                                {#if savingTemplate}
+                                    <div class="tv-template-save">
+                                        <input
+                                            type="text"
+                                            class="tv-template-input"
+                                            placeholder={$t("template.name")}
+                                            bind:value={templateName}
+                                            on:keydown={(e) => {
+                                                if (e.key === "Enter") confirmSaveTemplate();
+                                                if (e.key === "Escape") {
+                                                    e.stopPropagation();
+                                                    savingTemplate = false;
+                                                }
+                                            }}
+                                        />
+                                        <button
+                                            type="button"
+                                            class="tv-btn-primary tv-template-save-btn"
+                                            on:click={confirmSaveTemplate}
+                                        >
+                                            {$t("template.saveBtn")}
+                                        </button>
+                                    </div>
+                                {:else}
+                                    <button
+                                        type="button"
+                                        class="tv-template-item tv-template-save-btn"
+                                        on:click={startSaveTemplate}
+                                    >
+                                        {$t("template.save")}
+                                    </button>
+                                    <div class="tv-template-sep"></div>
+                                    {#if toolTemplates.length === 0}
+                                        <div class="tv-template-empty">
+                                            {$t("template.empty")}
+                                        </div>
+                                    {:else}
+                                        {#each toolTemplates as tpl (tpl.id)}
+                                            <div class="tv-template-row">
+                                                <button
+                                                    type="button"
+                                                    class="tv-template-name"
+                                                    title={tpl.name}
+                                                    on:click={() => applyToolTemplate(tpl)}
+                                                >
+                                                    {tpl.name}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    class="tv-template-del"
+                                                    title={$t("template.delete")}
+                                                    on:click={(e) => removeToolTemplate(tpl.id, e)}
+                                                >
+                                                    ×
+                                                </button>
+                                            </div>
+                                        {/each}
+                                    {/if}
+                                {/if}
+                            </div>
+                        {/if}
+                    </div>
                 </div>
                 <div class="tv-footer-right">
                     <button class="tv-btn-secondary" on:click={onCancel}>{$t("common.cancel")}</button>
@@ -1394,6 +1733,125 @@
         color: #787b86;
     }
 
+    .tv-btn-template.active {
+        background: #363c4e;
+        color: #ffffff;
+    }
+
+    .tv-template-wrap {
+        position: relative;
+    }
+
+    .tv-template-menu {
+        position: absolute;
+        left: 0;
+        bottom: calc(100% + 6px);
+        min-width: 220px;
+        max-width: 300px;
+        background: #1e222d;
+        border: 1px solid #363c4e;
+        border-radius: 6px;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.8);
+        padding: 6px;
+        z-index: 20;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .tv-template-item,
+    .tv-template-name {
+        background: transparent;
+        border: none;
+        color: #d1d4dc;
+        font-family: inherit;
+        font-size: 12px;
+        text-align: left;
+        padding: 7px 9px;
+        border-radius: 4px;
+        cursor: pointer;
+        flex: 1;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .tv-template-item:hover,
+    .tv-template-name:hover {
+        background: #2a2e39;
+        color: #ffffff;
+    }
+
+    .tv-template-item.tv-template-save-btn {
+        color: #6ea8ff;
+        font-weight: 600;
+    }
+
+    .tv-template-sep {
+        height: 1px;
+        background: #2a2e39;
+        margin: 4px 2px;
+    }
+
+    .tv-template-empty {
+        padding: 7px 9px;
+        font-size: 11px;
+        color: #787b86;
+    }
+
+    .tv-template-row {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+    }
+
+    .tv-template-del {
+        background: transparent;
+        border: none;
+        color: #787b86;
+        cursor: pointer;
+        font-size: 15px;
+        line-height: 1;
+        padding: 4px 6px;
+        border-radius: 4px;
+        flex: none;
+    }
+
+    .tv-template-del:hover {
+        background: rgba(242, 54, 69, 0.2);
+        color: #f23645;
+    }
+
+    .tv-template-save {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 2px;
+    }
+
+    .tv-template-input {
+        flex: 1;
+        min-width: 0;
+        background: #131722;
+        border: 1px solid #363c4e;
+        border-radius: 4px;
+        color: #d1d4dc;
+        font-family: inherit;
+        font-size: 12px;
+        padding: 5px 8px;
+        outline: none;
+    }
+
+    .tv-template-input:focus {
+        border-color: #2962ff;
+    }
+
+    .tv-template-save-btn {
+        padding: 6px 12px;
+        font-size: 12px;
+        white-space: nowrap;
+    }
+
     .tv-footer-right {
         display: flex;
         align-items: center;
@@ -1427,6 +1885,92 @@
         transition: background 0.15s;
     }
     .tv-btn-primary:hover {
+        background: #1e53e5;
+    }
+
+    /* Quick toolbar "more" templates menu */
+    .more-popover {
+        left: auto;
+        right: 0;
+        min-width: 270px;
+        padding: 5px;
+        gap: 0;
+        z-index: 1010;
+    }
+
+    .more-menu-item {
+        background: transparent;
+        border: none;
+        color: #d1d4dc;
+        font-family: inherit;
+        font-size: 13px;
+        text-align: left;
+        padding: 9px 11px;
+        border-radius: 4px;
+        cursor: pointer;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        display: block;
+        width: 100%;
+    }
+
+    .more-menu-item:hover {
+        background: #2a2e39;
+        color: #ffffff;
+    }
+
+    .more-menu-item.disabled,
+    .more-menu-item:disabled {
+        opacity: 0.45;
+        cursor: default;
+        background: transparent;
+    }
+
+    .more-sep {
+        height: 1px;
+        background: #363c4e;
+        margin: 4px 6px;
+    }
+
+    .more-save-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 3px;
+    }
+
+    .more-template-input {
+        flex: 1;
+        min-width: 0;
+        background: #131722;
+        border: 1px solid #363c4e;
+        border-radius: 4px;
+        color: #d1d4dc;
+        font-family: inherit;
+        font-size: 12px;
+        padding: 6px 8px;
+        outline: none;
+    }
+
+    .more-template-input:focus {
+        border-color: #2962ff;
+    }
+
+    .more-save-confirm {
+        background: #2962ff;
+        border: none;
+        color: #ffffff;
+        padding: 6px 12px;
+        border-radius: 4px;
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+
+    .more-save-confirm:hover {
         background: #1e53e5;
     }
 </style>
