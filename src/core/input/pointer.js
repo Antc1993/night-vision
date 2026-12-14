@@ -366,6 +366,14 @@ export default class Input {
         let minRange = Math.max(this.interval * this.MIN_ZOOM, 1000)
         let maxRange = Math.max(this.interval * this.MAX_ZOOM, minRange * 100)
 
+        // En modo index-based el rango son velas (índices), no milisegundos:
+        // el piso de 1000 es solo para modo tiempo (si no, no se puede hacer zoom in)
+        const isIb = !!(this.hub?.data?.indexBased ?? this.hub?.indexBased)
+        if (isIb) {
+            minRange = Math.max(this.interval * this.MIN_ZOOM, 1)
+            maxRange = Math.max(this.interval * this.MAX_ZOOM, minRange * 100)
+        }
+
         let newR0 = this.range[0]
         let newR1 = this.range[1]
 
