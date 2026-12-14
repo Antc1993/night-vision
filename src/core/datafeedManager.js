@@ -291,10 +291,16 @@ export default class DatafeedManager {
         const range = this.chart.range;
         const isIb = !!(this.chart.hub?.data?.indexBased ?? this.chart.hub?.indexBased);
 
+        // Precargar antes de llegar al borde: los indicadores necesitan velas
+        // previas (p.ej. SMA 100) y así no se ve un tramo sin indicador.
+        const pageBars = this.options.pageHistoryCount || 150;
+        const tf = this.chart.scan?.tf ||
+            (data.length > 1 ? data[1][0] - data[0][0] : 0);
+
         // Modo index-based: el rango son índices (no timestamps)
         const nearStart = isIb
-            ? (range && range[0] <= 0)
-            : (range && range[0] <= firstTime);
+            ? (range && range[0] <= pageBars)
+            : (range && range[0] <= firstTime + pageBars * tf);
 
         // If the viewport has scrolled past or near the earliest available candle
         if (nearStart) {
