@@ -302,23 +302,10 @@ export default class TrendLine {
         }
 
         ctx.save()
-        ctx.font = '12px Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif'
-        const metrics = ctx.measureText(text)
-        const textWidth = metrics.width
-        const paddingX = 8
-        const paddingY = 4
-        const boxWidth = textWidth + paddingX * 2
-        const boxHeight = 20
-
-        ctx.fillStyle = 'rgba(18, 22, 34, 0.9)'
-        ctx.beginPath()
-        if (ctx.roundRect) {
-            ctx.roundRect(midX - boxWidth / 2, midY - boxHeight / 2, boxWidth, boxHeight, 4)
-        } else {
-            ctx.rect(midX - boxWidth / 2, midY - boxHeight / 2, boxWidth, boxHeight)
-        }
-        ctx.fill()
-
+        const fontSize = sett.fontSize || 12
+        const bold = sett.bold ? 'bold ' : ''
+        const italic = sett.italic ? 'italic ' : ''
+        ctx.font = `${italic}${bold}${fontSize}px Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif`
         ctx.fillStyle = sett.textColor || '#ffffff'
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'

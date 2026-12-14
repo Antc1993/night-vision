@@ -99,7 +99,10 @@ class DataHub {
 
     setToolDefaults(type, settings) {
         if (!type || !settings) return
-        this.toolDefaults[type] = Object.assign({}, this.toolDefaults[type] || {}, settings)
+        // Text content is per-drawing, never a reusable style default
+        const clean = Object.assign({}, settings)
+        delete clean.text
+        this.toolDefaults[type] = Object.assign({}, this.toolDefaults[type] || {}, clean)
     }
 
     isToolType(type) {

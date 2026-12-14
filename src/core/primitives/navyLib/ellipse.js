@@ -161,8 +161,11 @@ export default class Ellipse {
         // 4. Optional Text
         if (this.data.text || sett.text) {
             const text = this.data.text || sett.text
+            const fontSize = sett.fontSize || 12
+            const bold = sett.bold ? 'bold ' : ''
+            const italic = sett.italic ? 'italic ' : ''
             ctx.fillStyle = sett.textColor || '#ffffff'
-            ctx.font = `${sett.fontSize || 12}px sans-serif`
+            ctx.font = `${italic}${bold}${fontSize}px Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif`
             ctx.textAlign = 'center'
             ctx.textBaseline = 'middle'
             ctx.fillText(text, cx, cy)

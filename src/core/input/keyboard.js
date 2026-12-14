@@ -21,7 +21,18 @@ export default class Keyboard {
         window.removeEventListener('keypress', this._keypress)
     }
 
+    isEditableTarget(event) {
+        const t = event && event.target
+        if (!t) return false
+        const tag = (t.tagName || '').toUpperCase()
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true
+        return t.isContentEditable === true
+    }
+
     keydown(event) {
+        // Don't trigger drawing shortcuts (Delete/Backspace, etc.)
+        // while the user is typing in a text field
+        if (this.isEditableTarget(event)) return
         this.events.emitSpec(this.updId, 'propagate', {
             name: 'keydown',
             event: event
@@ -29,6 +40,7 @@ export default class Keyboard {
     }
 
     keyup(event) {
+        if (this.isEditableTarget(event)) return
         this.events.emitSpec(this.updId, 'propagate', {
             name: 'keyup',
             event: event
@@ -36,6 +48,7 @@ export default class Keyboard {
     }
 
     keypress(event) {
+        if (this.isEditableTarget(event)) return
         this.events.emitSpec(this.updId, 'propagate', {
             name: 'keypress',
             event: event

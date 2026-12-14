@@ -641,22 +641,10 @@ export default class Gann {
 
     drawText(ctx, text, midX, midY, sett) {
         ctx.save()
-        ctx.font = '12px Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif'
-        const metrics = ctx.measureText(text)
-        const boxWidth = metrics.width + 16
-        const boxHeight = 20
-
-        ctx.fillStyle = 'rgba(18, 22, 34, 0.9)'
-        ctx.beginPath()
-        if (ctx.roundRect) {
-            ctx.roundRect(midX - boxWidth / 2, midY - boxHeight / 2, boxWidth, boxHeight, 4)
-        } else {
-            ctx.rect(midX - boxWidth / 2, midY - boxHeight / 2, boxWidth, boxHeight)
-        }
-        ctx.fill()
-        ctx.strokeStyle = sett.color || '#2962ff'
-        ctx.stroke()
-
+        const fontSize = sett.fontSize || 12
+        const bold = sett.bold ? 'bold ' : ''
+        const italic = sett.italic ? 'italic ' : ''
+        ctx.font = `${italic}${bold}${fontSize}px Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif`
         ctx.fillStyle = sett.textColor || '#ffffff'
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'

@@ -140,6 +140,13 @@
         templateName = `Plantilla ${toolTemplates.length + 1}`;
     }
 
+    // Style-only copy of the settings (text content is per-drawing)
+    function styleSettings(settings) {
+        const s = JSON.parse(JSON.stringify(settings || {}));
+        delete s.text;
+        return s;
+    }
+
     function saveToolTemplate(name) {
         const key = templateGroupKey(selectedTool?.type);
         const all = readAllToolTemplates();
@@ -147,7 +154,9 @@
         const tpl = {
             id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
             name,
-            settings: JSON.parse(JSON.stringify(toolSettings || {})),
+            settings: styleSettings(toolSettings),
+            // Templates include the drawing text; new drawings still start empty
+            text: toolText || "",
         };
         list.push(tpl);
         persistToolTemplates(key, list);
@@ -181,10 +190,16 @@
 
     function applyToolTemplate(tpl) {
         if (!tpl) return;
-        const saved = JSON.parse(JSON.stringify(tpl.settings || {}));
+        const saved = styleSettings(tpl.settings);
         toolSettings = Object.assign({}, toolSettings, saved);
         if (selectedTool) {
             selectedTool.settings = Object.assign({}, selectedTool.settings || {}, saved);
+        }
+        // Apply the template text too (fallback for old templates)
+        if (tpl.text !== undefined) {
+            toolText = tpl.text;
+        } else if (tpl.settings && tpl.settings.text !== undefined) {
+            toolText = tpl.settings.text;
         }
         emitUpdate(false);
         templatesOpen = false;
@@ -373,7 +388,9 @@
     }
 
     function hasTextColor(type) {
-        return TEXT_TYPES.includes(type);
+        // Text tools always can change their text color; any other drawing
+        // can do it too when it has a text label
+        return TEXT_TYPES.includes(type) || !!(toolText && String(toolText).trim());
     }
 
     function hasSecondPoint(type) {
@@ -555,10 +572,15 @@
     function loadToolData(data) {
         const sett = data.settings || {};
         toolSettings = JSON.parse(JSON.stringify(sett));
+        delete toolSettings.text;
         if (!toolSettings.color) toolSettings.color = "#33ff33";
         if (!toolSettings.lineWidth) toolSettings.lineWidth = 1;
         if (!toolSettings.lineStyle) toolSettings.lineStyle = "solid";
-        if (!toolSettings.textColor) toolSettings.textColor = toolSettings.color || "#ffffff";
+        if (!toolSettings.textColor) {
+            toolSettings.textColor = TEXT_TYPES.includes(data.type)
+                ? (toolSettings.color || "#ffffff")
+                : "#ffffff";
+        }
         if (!toolSettings.backColor && !toolSettings.fillColor) {
             toolSettings.backColor = toolSettings.color || "#33ff33";
             toolSettings.fillColor = toolSettings.color || "#33ff33";
@@ -671,14 +693,16 @@
 
     function emitUpdate(includeCoords = false) {
         if (!selectedTool) return;
+        const cleanSettings = styleSettings(toolSettings);
         if (selectedTool.settings) {
-            Object.assign(selectedTool.settings, toolSettings);
+            Object.assign(selectedTool.settings, cleanSettings);
         }
         // Remember these styles for the next drawing of the same tool
-        hub.setToolDefaults(selectedTool.type, toolSettings);
+        // (without the text content)
+        hub.setToolDefaults(selectedTool.type, cleanSettings);
         const payload = {
             uuid: selectedTool.uuid,
-            settings: toolSettings,
+            settings: cleanSettings,
             text: toolText,
         };
         if (includeCoords) {
@@ -750,7 +774,7 @@
                 payload.p2 = originalSnapshot.p2;
             }
             events.emitSpec(selectedTool.overlayUuid, "update-settings", payload);
-            hub.setToolDefaults(selectedTool.type, originalSnapshot.settings);
+            hub.setToolDefaults(selectedTool.type, styleSettings(originalSnapshot.settings));
             loadToolData(selectedTool);
         }
         settingsOpen = false;
@@ -1210,7 +1234,12 @@
                         onUpdate={() => emitUpdate(true)}
                     />
                 {:else if activeTab === "text"}
-                    <TextTab bind:text={toolText} onUpdate={() => emitUpdate(false)} />
+                    <TextTab
+                        bind:text={toolText}
+                        bind:settings={toolSettings}
+                        showStyle={!TEXT_TYPES.includes(selectedTool.type)}
+                        onUpdate={() => emitUpdate(false)}
+                    />
                 {:else if activeTab === "visibility"}
                     <VisibilityTab onUpdate={() => emitUpdate(false)} />
                 {/if}
