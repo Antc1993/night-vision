@@ -61,30 +61,35 @@ export default class Rectangle {
         this.updateRect()
 
         const sett = this.data.settings || {}
-        ctx.lineWidth = sett.lineWidth || 1
-        ctx.strokeStyle = sett.color || '#33ff33'
 
-        if (sett.lineStyle === 'dashed') {
-            ctx.setLineDash([6, 6])
-        } else if (sett.lineStyle === 'dotted') {
-            ctx.setLineDash([2, 4])
+        if (this.data.type === 'volume-profile') {
+            this.drawVolumeProfile(ctx, sett)
         } else {
+            ctx.lineWidth = sett.lineWidth || 1
+            ctx.strokeStyle = sett.color || '#33ff33'
+
+            if (sett.lineStyle === 'dashed') {
+                ctx.setLineDash([6, 6])
+            } else if (sett.lineStyle === 'dotted') {
+                ctx.setLineDash([2, 4])
+            } else {
+                ctx.setLineDash([])
+            }
+
+            ctx.beginPath()
+            ctx.rect(this.rect.x, this.rect.y, this.rect.width, this.rect.height)
+
+            // Draw background fill
+            if (sett.fill !== false && sett.showBackground !== false) {
+                const op = sett.fillOpacity != null ? sett.fillOpacity / 100 : 0.2
+                const fillColor = sett.backColor || sett.fillColor || sett.color || '#33ff33'
+                ctx.fillStyle = this.colorWithOpacity(fillColor, op)
+                ctx.fill()
+            }
+
+            ctx.stroke()
             ctx.setLineDash([])
         }
-
-        ctx.beginPath()
-        ctx.rect(this.rect.x, this.rect.y, this.rect.width, this.rect.height)
-
-        // Draw background fill
-        if (sett.fill !== false && sett.showBackground !== false) {
-            const op = sett.fillOpacity != null ? sett.fillOpacity / 100 : 0.2
-            const fillColor = sett.backColor || sett.fillColor || sett.color || '#33ff33'
-            ctx.fillStyle = this.colorWithOpacity(fillColor, op)
-            ctx.fill()
-        }
-
-        ctx.stroke()
-        ctx.setLineDash([])
 
         const text = this.data.text || sett.text
         if (text) {
@@ -126,6 +131,239 @@ export default class Rectangle {
         ctx.textBaseline = 'middle'
         ctx.fillText(text, midX, midY)
         ctx.restore()
+    }
+
+    // ---- Volume Profile (fixed range) ----
+
+    volumeProfile(sett) {
+        const layout = this.core.layout
+        const hub = this.core.hub
+        if (!layout || !hub || !hub.mainOv || !this.pins || !this.pins.length) {
+            return null
+        }
+
+        this.updateRect()
+        const rect = this.rect
+        if (rect.width < 4 || rect.height < 8) return null
+
+        const ts = this.pins.map(p => p.t)
+        const ys = this.pins.map(p => p.y$)
+        const tMin = Math.min(...ts)
+        const tMax = Math.max(...ts)
+        const priceMax = Math.max(...ys)
+        const priceMin = Math.min(...ys)
+        if (!(priceMax > priceMin)) return null
+
+        const rows = Math.max(4, Math.min(80, Math.round(sett.rows || 24)))
+        const vaPercent = sett.valueArea != null ? sett.valueArea : 70
+        const data = hub.mainOv.data || []
+        const lastTime = data.length ? data[data.length - 1][0] : 0
+        const key = [
+            tMin, tMax, priceMin, priceMax, rows, vaPercent,
+            data.length, lastTime
+        ].join('|')
+
+        if (this._vpCache && this._vpCache.key === key) {
+            return this._vpCache.value
+        }
+
+        const up = new Array(rows).fill(0)
+        const down = new Array(rows).fill(0)
+        let total = 0
+        const range = priceMax - priceMin
+
+        for (let b = 0; b < data.length; b++) {
+            const bar = data[b]
+            if (!bar || bar[0] < tMin || bar[0] > tMax) continue
+
+            const open = bar[1]
+            const hi = bar[2]
+            const lo = bar[3]
+            const close = bar[4]
+            if (hi == null || lo == null || close == null) continue
+
+            const vol = bar[5] != null && bar[5] > 0 ? bar[5] : 1
+            const isUp = close >= open
+
+            if (hi === lo) {
+                let idx = Math.floor((priceMax - close) / range * rows)
+                idx = Math.max(0, Math.min(rows - 1, idx))
+                if (isUp) up[idx] += vol
+                else down[idx] += vol
+                total += vol
+                continue
+            }
+
+            let top = Math.floor((priceMax - hi) / range * rows)
+            let bottom = Math.floor((priceMax - lo) / range * rows)
+            top = Math.max(0, Math.min(rows - 1, top))
+            bottom = Math.max(0, Math.min(rows - 1, bottom))
+
+            const barRange = hi - lo
+            for (let i = top; i <= bottom; i++) {
+                const binTop = priceMax - (i / rows) * range
+                const binBottom = priceMax - ((i + 1) / rows) * range
+                const overlap = Math.min(hi, binTop) - Math.max(lo, binBottom)
+                if (overlap <= 0) continue
+                const part = vol * (overlap / barRange)
+                if (isUp) up[i] += part
+                else down[i] += part
+                total += part
+            }
+        }
+
+        const totals = up.map((v, i) => v + down[i])
+        let maxVol = 0
+        let poc = 0
+        for (let i = 0; i < rows; i++) {
+            if (totals[i] > maxVol) {
+                maxVol = totals[i]
+                poc = i
+            }
+        }
+
+        // Value area: expand from the POC to the adjacent row with more volume
+        const target = total * (vaPercent / 100)
+        let cum = totals[poc] || 0
+        let vaTop = poc
+        let vaBottom = poc
+        let upIdx = poc - 1
+        let downIdx = poc + 1
+
+        while (cum < target && (upIdx >= 0 || downIdx < rows)) {
+            const a = upIdx >= 0 ? totals[upIdx] : -1
+            const b = downIdx < rows ? totals[downIdx] : -1
+            if (a >= b) {
+                cum += a
+                vaTop = upIdx
+                upIdx--
+            } else {
+                cum += b
+                vaBottom = downIdx
+                downIdx++
+            }
+        }
+
+        const value = {
+            rows, up, down, totals, maxVol, total, poc,
+            vaTop, vaBottom, priceMax, priceMin, range
+        }
+        this._vpCache = { key, value }
+        return value
+    }
+
+    drawVolumeProfile(ctx, sett) {
+        const rect = this.rect
+        const prof = this.volumeProfile(sett)
+        const border = sett.color || '#2962ff'
+        const layout = this.core.layout
+
+        // Selection area
+        if (sett.showBackground !== false) {
+            const bgOp = (sett.backgroundOpacity != null
+                ? sett.backgroundOpacity
+                : 5) / 100
+            ctx.fillStyle = this.colorWithOpacity(border, bgOp)
+            ctx.fillRect(rect.x, rect.y, rect.width, rect.height)
+        }
+
+        if (prof) {
+            const rowH = rect.height / prof.rows
+            const maxW = rect.width * ((sett.profileWidth != null ? sett.profileWidth : 92) / 100)
+            const upColor = sett.upColor || '#089981'
+            const downColor = sett.downColor || '#f23645'
+            const opacity = (sett.fillOpacity != null ? sett.fillOpacity : 65) / 100
+            const right = sett.orientation !== 'left'
+
+            // Value area band
+            const vaY = rect.y + prof.vaTop * rowH
+            const vaH = (prof.vaBottom - prof.vaTop + 1) * rowH
+            ctx.fillStyle = sett.vaColor || 'rgba(255, 255, 255, 0.05)'
+            ctx.fillRect(rect.x, vaY, rect.width, vaH)
+
+            // Volume bars
+            ctx.save()
+            ctx.globalAlpha = opacity
+            for (let i = 0; i < prof.rows; i++) {
+                const t = prof.totals[i]
+                if (t <= 0) continue
+                const totalW = prof.maxVol > 0 ? maxW * (t / prof.maxVol) : 0
+                if (totalW < 0.5) continue
+                const upW = t > 0 ? totalW * (prof.up[i] / t) : 0
+                const downW = totalW - upW
+                const y = rect.y + i * rowH
+
+                if (right) {
+                    ctx.fillStyle = upColor
+                    ctx.fillRect(rect.x + rect.width - upW, y + 0.5, upW, Math.max(1, rowH - 1))
+                    ctx.fillStyle = downColor
+                    ctx.fillRect(rect.x + rect.width - totalW, y + 0.5, downW, Math.max(1, rowH - 1))
+                } else {
+                    ctx.fillStyle = upColor
+                    ctx.fillRect(rect.x, y + 0.5, upW, Math.max(1, rowH - 1))
+                    ctx.fillStyle = downColor
+                    ctx.fillRect(rect.x + upW, y + 0.5, downW, Math.max(1, rowH - 1))
+                }
+            }
+            ctx.restore()
+
+            // POC
+            if (sett.showPOC !== false) {
+                const y = rect.y + (prof.poc + 0.5) * rowH
+                const pocColor = sett.pocColor || '#ff9800'
+                ctx.strokeStyle = pocColor
+                ctx.lineWidth = 1.5
+                ctx.beginPath()
+                ctx.moveTo(rect.x, y)
+                ctx.lineTo(rect.x + rect.width, y)
+                ctx.stroke()
+
+                if (layout) {
+                    const price = layout.y2value(y)
+                    const text = 'POC ' + this.formatProfilePrice(price)
+                    ctx.font = '10px Inter, -apple-system, BlinkMacSystemFont, sans-serif'
+                    const tw = ctx.measureText(text).width
+                    const bx = rect.x + 4
+                    const by = y - 15
+                    ctx.fillStyle = 'rgba(19, 23, 34, 0.88)'
+                    if (ctx.roundRect) {
+                        ctx.beginPath()
+                        ctx.roundRect(bx, by, tw + 10, 14, 3)
+                        ctx.fill()
+                    } else {
+                        ctx.fillRect(bx, by, tw + 10, 14)
+                    }
+                    ctx.fillStyle = pocColor
+                    ctx.textAlign = 'left'
+                    ctx.textBaseline = 'middle'
+                    ctx.fillText(text, bx + 5, by + 7)
+                }
+            }
+
+            // Value area boundary lines
+            ctx.save()
+            ctx.setLineDash([4, 4])
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)'
+            ctx.lineWidth = 1
+            ctx.beginPath()
+            ctx.moveTo(rect.x, vaY)
+            ctx.lineTo(rect.x + rect.width, vaY)
+            ctx.moveTo(rect.x, vaY + vaH)
+            ctx.lineTo(rect.x + rect.width, vaY + vaH)
+            ctx.stroke()
+            ctx.restore()
+        }
+
+        // Border
+        ctx.strokeStyle = border
+        ctx.lineWidth = sett.lineWidth || 1
+        ctx.strokeRect(rect.x, rect.y, rect.width, rect.height)
+    }
+
+    formatProfilePrice(value) {
+        const a = Math.abs(value)
+        const p = a >= 100 ? 2 : a >= 10 ? 2 : a >= 1 ? 3 : 4
+        return value.toFixed(p)
     }
 
     colorWithOpacity(color, opacity = 0.2) {
@@ -397,6 +635,10 @@ export default class Rectangle {
         const rw = this.rect.width
         const rh = this.rect.height
         const threshold = 6
+
+        if (this.data.type === 'volume-profile') {
+            return x >= rx && x <= rx + rw && y >= ry && y <= ry + rh
+        }
 
         let linea1 = Math2.point2seg([x, y], [rx, ry], [rx + rw, ry]) < threshold
         let linea2 = Math2.point2seg([x, y], [rx + rw, ry], [rx + rw, ry + rh]) < threshold

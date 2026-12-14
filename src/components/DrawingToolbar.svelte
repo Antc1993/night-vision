@@ -2,6 +2,7 @@
     import { onMount, onDestroy } from "svelte";
     import Events from "../core/events.js";
     import DataHub from "../core/dataHub.js";
+    import TextToolIcon from "./TextToolIcon.svelte";
     import { t, lang, toggleLang } from "../core/i18n.js";
 
     export let props = {};
@@ -22,7 +23,22 @@
     ];
     const fiboGroupTools = ["fibonacci", "fibo-circle", "fibo-wedge", "fibo-extension"];
     const shapesGroupTools = ["rectangle", "circle", "ellipse", "arc", "triangle", "path", "brush", "highlighter"];
-    const textGroupTools = ["text", "price-label"];
+    const textGroupTools = ["text", "anchored-text", "note", "anchored-note", "callout", "comment", "price-label", "price-note", "signal", "flag"];
+    const volumeGroupTools = ["volume-profile"];
+    const projectionGroupTools = ["long", "short", "volume-profile", "anchored-vwap"];
+    const measureGroupTools = ["measure", "price-range", "date-range"];
+    const textFlyoutTools = [
+        { type: "text", label: "tool.textShort" },
+        { type: "anchored-text", label: "tool.textAnchored" },
+        { type: "note", label: "tool.note" },
+        { type: "anchored-note", label: "tool.noteAnchored" },
+        { type: "callout", label: "tool.callout" },
+        { type: "comment", label: "tool.comment" },
+        { type: "price-label", label: "tool.priceLabel" },
+        { type: "price-note", label: "tool.priceNote" },
+        { type: "signal", label: "tool.signal" },
+        { type: "flag", label: "tool.flagMark" }
+    ];
     const positionGroupTools = ["long", "short"];
     const elliottGroupTools = ["elliott-impulse", "elliott-correction", "elliott-triangle", "elliott-double", "elliott-triple"];
     const cycleGroupTools = ["cyclic-lines", "time-cycles", "sine-line"];
@@ -35,21 +51,79 @@
     // group button and its menu still show the last selection.
     let lastUsed = {
         line: "segment",
-        fibo: "fibonacci",
+        fibgann: "fibonacci",
         shapes: "rectangle",
-        gann: "gann-fan",
         text: "text",
-        position: "long",
+        projection: "volume-profile",
+        measure: "measure",
         pattern: "xabcd"
     };
 
     $: lineTool = lineGroupTools.includes(activeTool) ? activeTool : lastUsed.line;
-    $: fiboTool = fiboGroupTools.includes(activeTool) ? activeTool : lastUsed.fibo;
     $: shapesTool = shapesGroupTools.includes(activeTool) ? activeTool : lastUsed.shapes;
-    $: gannTool = activeTool.startsWith("gann-") ? activeTool : lastUsed.gann;
+    $: fibGannTool =
+        fiboGroupTools.includes(activeTool) || activeTool.startsWith("gann-")
+            ? activeTool
+            : lastUsed.fibgann;
+    $: isFibGannActive =
+        fiboGroupTools.includes(activeTool) || activeTool.startsWith("gann-");
     $: textTool = textGroupTools.includes(activeTool) ? activeTool : lastUsed.text;
-    $: positionTool = positionGroupTools.includes(activeTool) ? activeTool : lastUsed.position;
+    $: projectionTool = projectionGroupTools.includes(activeTool)
+        ? activeTool
+        : lastUsed.projection;
+    $: measureTool = measureGroupTools.includes(activeTool) ? activeTool : lastUsed.measure;
     $: patternTool = patternGroupTools.includes(activeTool) ? activeTool : lastUsed.pattern;
+
+    function getFibGannTitle(tool) {
+        switch (tool) {
+            case "fibo-circle": return $t("tool.fibCircle");
+            case "fibo-wedge": return $t("tool.fibWedge");
+            case "fibo-extension": return $t("tool.fibExtension");
+            case "gann-fan": return $t("tool.gannFan");
+            case "gann-box": return $t("tool.gannBox");
+            case "gann-square": return $t("tool.gannGrid");
+            case "gann-square-free": return $t("tool.gannSquare");
+            case "gann-square-fixed": return $t("tool.gannSquareFixed");
+            default: return $t("tool.fibRetracement");
+        }
+    }
+
+    function getTextTitle(tool) {
+        switch (tool) {
+            case "anchored-text": return $t("tool.textAnchored");
+            case "note": return $t("tool.note");
+            case "anchored-note": return $t("tool.noteAnchored");
+            case "callout": return $t("tool.callout");
+            case "comment": return $t("tool.comment");
+            case "price-label": return $t("tool.priceLabel");
+            case "price-note": return $t("tool.priceNote");
+            case "signal": return $t("tool.signal");
+            case "flag": return $t("tool.flagMark");
+            default: return $t("tool.text");
+        }
+    }
+
+    function selectProjectionGroup() {
+        const tool = projectionTool;
+        if (tool === "long" || tool === "short") {
+            selectTool(tool, tool);
+        } else {
+            selectTool(tool, "nada");
+        }
+    }
+
+    function getProjectionTitle(tool) {
+        if (tool === "long") return $t("tool.long");
+        if (tool === "short") return $t("tool.short");
+        if (tool === "anchored-vwap") return $t("tool.anchoredVwap");
+        return $t("tool.volumeProfile");
+    }
+
+    function getMeasureTitle(tool) {
+        if (tool === "price-range") return $t("tool.priceRange");
+        if (tool === "date-range") return $t("tool.dateRange");
+        return $t("tool.datePriceRange");
+    }
 
     function selectPatternGroup() {
         const tool = patternGroupTools.includes(activeTool)
@@ -81,12 +155,15 @@
         }
     }
 
-    function groupOfTool(tool) {        if (!tool) return null;
+    function groupOfTool(tool) {
+        if (!tool) return null;
         if (lineGroupTools.includes(tool)) return "line";
-        if (fiboGroupTools.includes(tool)) return "fibo";
+        if (fiboGroupTools.includes(tool)) return "fibgann";
         if (shapesGroupTools.includes(tool)) return "shapes";
         if (patternGroupTools.includes(tool)) return "pattern";
-        if (tool.startsWith("gann-")) return "gann";
+        if (projectionGroupTools.includes(tool)) return "projection";
+        if (measureGroupTools.includes(tool)) return "measure";
+        if (tool.startsWith("gann-")) return "fibgann";
         if (textGroupTools.includes(tool)) return "text";
         if (positionGroupTools.includes(tool)) return "position";
         return null;
@@ -125,7 +202,7 @@
         let drawings = 0;
         let indicators = 0;
         if (hub && hub.data && hub.data.panes) {
-            const toolTypes = ["RectTool", "TriangleTool", "ParallelChannelTool", "PitchforkTool", "ElliottWaveTool", "GannTool", "PatternTool", "CircleTool", "EllipseTool", "ArcTool", "PathTool", "BrushTool", "LineTool", "FibonacciRetracementTool", "MeasureTool", "TextTool", "PositionTool"];
+            const toolTypes = ["RectTool", "TriangleTool", "ParallelChannelTool", "PitchforkTool", "ElliottWaveTool", "GannTool", "PatternTool", "CircleTool", "EllipseTool", "ArcTool", "PathTool", "BrushTool", "LineTool", "FibonacciRetracementTool", "MeasureTool", "TextTool", "VwapTool", "PositionTool"];
             for (var pane of hub.data.panes) {
                 for (var ov of pane.overlays || []) {
                     if (ov.dataExt) {
@@ -144,6 +221,7 @@
                         if (ov.dataExt.brushes) drawings += ov.dataExt.brushes.length;
                         if (ov.dataExt.fibos) drawings += ov.dataExt.fibos.length;
                         if (ov.dataExt.measures) drawings += ov.dataExt.measures.length;
+                        if (ov.dataExt.vwaps) drawings += ov.dataExt.vwaps.length;
                         if (ov.dataExt.texts) drawings += ov.dataExt.texts.length;
                         if (ov.dataExt.positions) drawings += ov.dataExt.positions.length;
                     }
@@ -212,10 +290,12 @@
             events.emit("tool-path", "nada");
         } else if (type === "brush" || type === "highlighter") {
             events.emit("tool-brush", type);
-        } else if (type === "text") {
-            events.emit("tool-text", "nada");
-        } else if (type === "price-label") {
-            events.emit("tool-price-label", "nada");
+        } else if (type === "volume-profile") {
+            events.emit("tool-volume-profile", "nada");
+        } else if (type === "anchored-vwap") {
+            events.emit("tool-anchored-vwap", "nada");
+        } else if (textGroupTools.includes(type)) {
+            events.emit("tool-text", type);
         } else if (type === "long") {
             events.emit("tool-long", "nada");
         } else if (type === "short") {
@@ -228,8 +308,8 @@
             events.emit("tool-fibo-wedge", "nada");
         } else if (type === "fibo-extension") {
             events.emit("tool-fibo-extension", "nada");
-        } else if (type === "measure") {
-            events.emit("tool-measure", "nada");
+        } else if (measureGroupTools.includes(type)) {
+            events.emit("tool-measure", type);
         }
     }
 
@@ -263,7 +343,7 @@
 
     function clearAllIndicators() {
         if (hub && hub.data && hub.data.panes) {
-            const toolTypes = ["RectTool", "TriangleTool", "ParallelChannelTool", "PitchforkTool", "ElliottWaveTool", "GannTool", "PatternTool", "CircleTool", "EllipseTool", "ArcTool", "PathTool", "BrushTool", "LineTool", "FibonacciRetracementTool", "MeasureTool", "TextTool", "PositionTool"];
+            const toolTypes = ["RectTool", "TriangleTool", "ParallelChannelTool", "PitchforkTool", "ElliottWaveTool", "GannTool", "PatternTool", "CircleTool", "EllipseTool", "ArcTool", "PathTool", "BrushTool", "LineTool", "FibonacciRetracementTool", "MeasureTool", "TextTool", "VwapTool", "PositionTool"];
             if (hub.data.panes[0]) {
                 hub.data.panes[0].overlays = (hub.data.panes[0].overlays || []).filter(
                     ov => ov.main || toolTypes.includes(ov.type)
@@ -533,22 +613,22 @@
         {/if}
     </div>
 
-    <!-- 3. Fibonacci Tools (Retracement, Circle, Wedge) with Flyout Arrow -->
+    <!-- 3. Fibonacci + Gann Tools (combined) with Flyout Arrow -->
     <div class="nvjs-tb-item-wrapper has-arrow">
         <button
             class="nvjs-tb-btn"
-            class:active={fiboGroupTools.includes(activeTool)}
-            on:click={() => selectTool(fiboTool, "nada")}
-            title={fiboTool === "fibo-circle" ? $t("tool.fibCircle") : fiboTool === "fibo-wedge" ? $t("tool.fibWedge") : fiboTool === "fibo-extension" ? $t("tool.fibExtension") : $t("tool.fibRetracement")}
+            class:active={isFibGannActive}
+            on:click={() => selectTool(fibGannTool, "nada")}
+            title={getFibGannTitle(fibGannTool)}
         >
-            {#if fiboTool === "fibo-circle"}
+            {#if fibGannTool === "fibo-circle"}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                     <circle cx="12" cy="12" r="9"></circle>
                     <circle cx="12" cy="12" r="5"></circle>
                     <circle cx="12" cy="12" r="1.5" fill="currentColor"></circle>
                     <line x1="12" y1="12" x2="21" y2="12" stroke-dasharray="2 1.5"></line>
                 </svg>
-            {:else if fiboTool === "fibo-wedge"}
+            {:else if fibGannTool === "fibo-wedge"}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                     <path d="M4 20 L20 20"></path>
                     <path d="M4 20 L16 5"></path>
@@ -556,12 +636,42 @@
                     <path d="M16 20 A 12 12 0 0 0 11.5 10"></path>
                     <circle cx="4" cy="20" r="1.5" fill="currentColor"></circle>
                 </svg>
-            {:else if fiboTool === "fibo-extension"}
+            {:else if fibGannTool === "fibo-extension"}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                     <polyline points="4,18 10,8 15,14"></polyline>
                     <line x1="15" y1="5" x2="22" y2="5"></line>
                     <line x1="15" y1="10" x2="22" y2="10"></line>
                     <line x1="15" y1="20" x2="22" y2="20"></line>
+                </svg>
+            {:else if fibGannTool === "gann-square"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <rect x="3" y="4" width="18" height="16"></rect>
+                    <line x1="3" y1="12" x2="21" y2="12"></line>
+                    <line x1="12" y1="4" x2="12" y2="20"></line>
+                </svg>
+            {:else if fibGannTool === "gann-square-free"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <rect x="3" y="4" width="18" height="16"></rect>
+                    <line x1="3" y1="4" x2="21" y2="20"></line>
+                    <path d="M3 20 A 18 16 0 0 0 15 4"></path>
+                </svg>
+            {:else if fibGannTool === "gann-square-fixed"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <rect x="4" y="4" width="16" height="16"></rect>
+                    <line x1="4" y1="4" x2="20" y2="20"></line>
+                </svg>
+            {:else if fibGannTool === "gann-box"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <rect x="3" y="4" width="18" height="16"></rect>
+                    <line x1="3" y1="12" x2="21" y2="12"></line>
+                    <line x1="12" y1="4" x2="12" y2="20"></line>
+                    <line x1="3" y1="4" x2="21" y2="20"></line>
+                </svg>
+            {:else if fibGannTool === "gann-fan"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <line x1="3" y1="21" x2="22" y2="13"></line>
+                    <line x1="3" y1="21" x2="22" y2="6"></line>
+                    <line x1="3" y1="21" x2="18" y2="2"></line>
                 </svg>
             {:else}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -575,21 +685,21 @@
         </button>
         <button
             class="nvjs-tb-arrow-btn"
-            class:active={openFlyout === "fibo-group"}
-            on:click={(e) => toggleFlyout("fibo-group", e)}
-            title={$t("tool.fibTools")}
+            class:active={openFlyout === "fibgann-group"}
+            on:click={(e) => toggleFlyout("fibgann-group", e)}
+            title={$t("tool.fibGannTools")}
         >
             <svg width="7" height="7" viewBox="0 0 24 24" fill="currentColor">
                 <polygon points="0,0 24,12 0,24"></polygon>
             </svg>
         </button>
 
-        {#if openFlyout === "fibo-group"}
+        {#if openFlyout === "fibgann-group"}
             <div class="nvjs-tb-flyout">
                 <div class="nvjs-tb-flyout-header">{$t("group.fibonacci")}</div>
                 <button
                     class="nvjs-tb-flyout-item"
-                    class:selected={fiboTool === "fibonacci"}
+                    class:selected={fibGannTool === "fibonacci"}
                     on:click={() => selectTool("fibonacci", "nada")}
                 >
                     <span class="nvjs-flyout-icon">
@@ -605,7 +715,7 @@
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
-                    class:selected={fiboTool === "fibo-circle"}
+                    class:selected={fibGannTool === "fibo-circle"}
                     on:click={() => selectTool("fibo-circle", "nada")}
                 >
                     <span class="nvjs-flyout-icon">
@@ -620,7 +730,7 @@
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
-                    class:selected={fiboTool === "fibo-wedge"}
+                    class:selected={fibGannTool === "fibo-wedge"}
                     on:click={() => selectTool("fibo-wedge", "nada")}
                 >
                     <span class="nvjs-flyout-icon">
@@ -636,7 +746,7 @@
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
-                    class:selected={fiboTool === "fibo-extension"}
+                    class:selected={fibGannTool === "fibo-extension"}
                     on:click={() => selectTool("fibo-extension", "nada")}
                 >
                     <span class="nvjs-flyout-icon">
@@ -648,6 +758,80 @@
                         </svg>
                     </span>
                     <span>{$t("tool.fibExtension")}</span>
+                </button>
+
+                <div class="nvjs-tb-flyout-divider"></div>
+                <div class="nvjs-tb-flyout-header">{$t("group.gann")}</div>
+
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={fibGannTool === "gann-fan"}
+                    on:click={() => selectTool("gann-fan", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <line x1="3" y1="21" x2="22" y2="13"></line>
+                            <line x1="3" y1="21" x2="22" y2="6"></line>
+                            <line x1="3" y1="21" x2="18" y2="2"></line>
+                        </svg>
+                    </span>
+                    <span>{$t("tool.gannFan")}</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={fibGannTool === "gann-square"}
+                    on:click={() => selectTool("gann-square", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <rect x="3" y="4" width="18" height="16"></rect>
+                            <line x1="3" y1="12" x2="21" y2="12"></line>
+                            <line x1="12" y1="4" x2="12" y2="20"></line>
+                        </svg>
+                    </span>
+                    <span>{$t("tool.gannGrid")}</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={fibGannTool === "gann-square-free"}
+                    on:click={() => selectTool("gann-square-free", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <rect x="3" y="4" width="18" height="16"></rect>
+                            <line x1="3" y1="4" x2="21" y2="20"></line>
+                            <path d="M3 20 A 18 16 0 0 0 15 4"></path>
+                        </svg>
+                    </span>
+                    <span>{$t("tool.gannSquare")}</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={fibGannTool === "gann-square-fixed"}
+                    on:click={() => selectTool("gann-square-fixed", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <rect x="4" y="4" width="16" height="16"></rect>
+                            <line x1="4" y1="4" x2="20" y2="20"></line>
+                        </svg>
+                    </span>
+                    <span>{$t("tool.gannSquareFixed")}</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={fibGannTool === "gann-box"}
+                    on:click={() => selectTool("gann-box", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                            <rect x="3" y="4" width="18" height="16"></rect>
+                            <line x1="3" y1="12" x2="21" y2="12"></line>
+                            <line x1="12" y1="4" x2="12" y2="20"></line>
+                            <line x1="3" y1="4" x2="21" y2="20"></line>
+                        </svg>
+                    </span>
+                    <span>{$t("tool.gannBox")}</span>
                 </button>
             </div>
         {/if}
@@ -830,119 +1014,6 @@
                         </svg>
                     </span>
                     <span>{$t("tool.pathTitle")}</span>
-                </button>
-            </div>
-        {/if}
-    </div>
-
-    <!-- 4c. Gann Tools (Fan, Box, Square, Square Fixed) -->
-    <div class="nvjs-tb-item-wrapper has-arrow">
-        <button
-            class="nvjs-tb-btn"
-            class:active={activeTool.startsWith("gann-")}
-            on:click={() => selectTool(gannTool, "nada")}
-            title={gannTool === "gann-box" ? $t("tool.gannBox") : gannTool === "gann-square" ? $t("tool.gannGrid") : gannTool === "gann-square-free" ? $t("tool.gannSquare") : gannTool === "gann-square-fixed" ? $t("tool.gannSquareFixed") : gannTool === "gann-fan" ? $t("tool.gannFan") : $t("tool.gann")}
-        >
-            {#if gannTool === "gann-square"}
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                    <rect x="3" y="4" width="18" height="16"></rect>
-                    <line x1="3" y1="12" x2="21" y2="12"></line>
-                    <line x1="12" y1="4" x2="12" y2="20"></line>
-                </svg>
-            {:else if gannTool === "gann-square-free"}
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                    <rect x="3" y="4" width="18" height="16"></rect>
-                    <line x1="3" y1="4" x2="21" y2="20"></line>
-                    <path d="M3 20 A 18 16 0 0 0 15 4"></path>
-                </svg>
-            {:else if gannTool === "gann-square-fixed"}
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                    <rect x="4" y="4" width="16" height="16"></rect>
-                    <line x1="4" y1="4" x2="20" y2="20"></line>
-                </svg>
-            {:else if gannTool === "gann-box"}
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                    <rect x="3" y="4" width="18" height="16"></rect>
-                    <line x1="3" y1="12" x2="21" y2="12"></line>
-                    <line x1="12" y1="4" x2="12" y2="20"></line>
-                    <line x1="3" y1="4" x2="21" y2="20"></line>
-                </svg>
-            {:else}
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                    <line x1="3" y1="21" x2="22" y2="13"></line>
-                    <line x1="3" y1="21" x2="22" y2="6"></line>
-                    <line x1="3" y1="21" x2="18" y2="2"></line>
-                </svg>
-            {/if}
-        </button>
-        <button
-            class="nvjs-tb-arrow-btn"
-            class:active={openFlyout === "gann-group"}
-            on:click={(e) => toggleFlyout("gann-group", e)}
-            title={$t("tool.gann")}
-        >
-            <svg width="7" height="7" viewBox="0 0 24 24" fill="currentColor">
-                <polygon points="0,0 24,12 0,24"></polygon>
-            </svg>
-        </button>
-
-        {#if openFlyout === "gann-group"}
-            <div class="nvjs-tb-flyout">
-                <div class="nvjs-tb-flyout-header">{$t("group.gann")}</div>
-                <button
-                    class="nvjs-tb-flyout-item"
-                    class:selected={gannTool === "gann-fan"}
-                    on:click={() => selectTool("gann-fan", "nada")}
-                >
-                    <span class="nvjs-flyout-icon">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                            <line x1="3" y1="21" x2="22" y2="13"></line>
-                            <line x1="3" y1="21" x2="22" y2="6"></line>
-                            <line x1="3" y1="21" x2="18" y2="2"></line>
-                        </svg>
-                    </span>
-                    <span>{$t("tool.gannFan")}</span>
-                </button>
-                <button
-                    class="nvjs-tb-flyout-item"
-                    class:selected={gannTool === "gann-square"}
-                    on:click={() => selectTool("gann-square", "nada")}
-                >
-                    <span class="nvjs-flyout-icon">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                            <rect x="3" y="4" width="18" height="16"></rect>
-                            <line x1="3" y1="12" x2="21" y2="12"></line>
-                            <line x1="12" y1="4" x2="12" y2="20"></line>
-                        </svg>
-                    </span>
-                    <span>{$t("tool.gannGrid")}</span>
-                </button>
-                <button
-                    class="nvjs-tb-flyout-item"
-                    class:selected={gannTool === "gann-square-free"}
-                    on:click={() => selectTool("gann-square-free", "nada")}
-                >
-                    <span class="nvjs-flyout-icon">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                            <rect x="3" y="4" width="18" height="16"></rect>
-                            <line x1="3" y1="4" x2="21" y2="20"></line>
-                            <path d="M3 20 A 18 16 0 0 0 15 4"></path>
-                        </svg>
-                    </span>
-                    <span>{$t("tool.gannSquare")}</span>
-                </button>
-                <button
-                    class="nvjs-tb-flyout-item"
-                    class:selected={gannTool === "gann-square-fixed"}
-                    on:click={() => selectTool("gann-square-fixed", "nada")}
-                >
-                    <span class="nvjs-flyout-icon">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                            <rect x="4" y="4" width="16" height="16"></rect>
-                            <line x1="4" y1="4" x2="20" y2="20"></line>
-                        </svg>
-                    </span>
-                    <span>{$t("tool.gannSquareFixed")}</span>
                 </button>
             </div>
         {/if}
@@ -1283,76 +1354,15 @@
         {/if}
     </div>
 
-    <!-- 5. Text & Price Label Tools (Grouped) with Flyout Arrow -->
+    <!-- 4e. Projection & volume-based tools -->
     <div class="nvjs-tb-item-wrapper has-arrow">
         <button
             class="nvjs-tb-btn"
-            class:active={textGroupTools.includes(activeTool)}
-            on:click={() => selectTool(textTool, "nada")}
-            title={textTool === "price-label" ? $t("tool.priceLabel") : $t("tool.text")}
+            class:active={projectionGroupTools.includes(activeTool)}
+            on:click={selectProjectionGroup}
+            title={getProjectionTitle(projectionTool)}
         >
-            {#if textTool === "price-label"}
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-                    <line x1="8" y1="9" x2="16" y2="9"></line>
-                    <line x1="8" y1="13" x2="13" y2="13"></line>
-                </svg>
-            {:else}
-                <span style="font-size: 16px; font-weight: 700; font-family: sans-serif;">T</span>
-            {/if}
-        </button>
-        <button
-            class="nvjs-tb-arrow-btn"
-            class:active={openFlyout === "text-group"}
-            on:click={(e) => toggleFlyout("text-group", e)}
-            title={$t("tool.textOptions")}
-        >
-            <svg width="7" height="7" viewBox="0 0 24 24" fill="currentColor">
-                <polygon points="0,0 24,12 0,24"></polygon>
-            </svg>
-        </button>
-
-        {#if openFlyout === "text-group"}
-            <div class="nvjs-tb-flyout">
-                <div class="nvjs-tb-flyout-header">{$t("group.text")}</div>
-                <button
-                    class="nvjs-tb-flyout-item"
-                    class:selected={textTool === "text"}
-                    on:click={() => selectTool("text", "nada")}
-                >
-                    <span class="nvjs-flyout-icon">
-                        <span style="font-size: 14px; font-weight: 700; font-family: sans-serif;">T</span>
-                    </span>
-                    <span>{$t("tool.textShort")}</span>
-                </button>
-                <button
-                    class="nvjs-tb-flyout-item"
-                    class:selected={textTool === "price-label"}
-                    on:click={() => selectTool("price-label", "nada")}
-                >
-                    <span class="nvjs-flyout-icon">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-                            <line x1="8" y1="9" x2="16" y2="9"></line>
-                            <line x1="8" y1="13" x2="13" y2="13"></line>
-                        </svg>
-                    </span>
-                    <span>{$t("tool.priceLabel")}</span>
-                </button>
-            </div>
-        {/if}
-    </div>
-
-    <!-- 6. Position Tool (Long / Short) with Flyout Arrow -->
-    <div class="nvjs-tb-item-wrapper has-arrow">
-        <button
-            class="nvjs-tb-btn"
-            class:active={positionGroupTools.includes(activeTool)}
-            on:click={() => selectTool(positionTool, positionTool)}
-            title={positionTool === "short" ? $t("tool.short") : $t("tool.long")}
-        >
-            {#if positionTool === "short"}
-                <!-- Posición corta: barras de posición con flecha descendente -->
+            {#if projectionTool === "short"}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="2.5" y="4" width="15" height="6" rx="1"></rect>
                     <rect x="2.5" y="14" width="15" height="6" rx="1"></rect>
@@ -1360,8 +1370,7 @@
                     <path d="M20.5 8.5V16"></path>
                     <path d="M18 13.5l2.5 2.5 2.5-2.5"></path>
                 </svg>
-            {:else}
-                <!-- Posición larga: barras de posición con flecha ascendente -->
+            {:else if projectionTool === "long"}
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="2.5" y="4" width="15" height="6" rx="1"></rect>
                     <rect x="2.5" y="14" width="15" height="6" rx="1"></rect>
@@ -1369,25 +1378,38 @@
                     <path d="M20.5 15.5V8"></path>
                     <path d="M18 10.5L20.5 8l2.5 2.5"></path>
                 </svg>
+            {:else if projectionTool === "anchored-vwap"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 19C8 17 10 11 14 10S19 6 21 5"></path>
+                    <circle cx="4" cy="19" r="2" fill="currentColor"></circle>
+                </svg>
+            {:else}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="4" y1="3" x2="4" y2="21"></line>
+                    <rect x="6" y="4" width="13" height="3" rx="0.5"></rect>
+                    <rect x="6" y="9" width="8" height="3" rx="0.5"></rect>
+                    <rect x="6" y="14" width="15" height="3" rx="0.5"></rect>
+                    <rect x="6" y="19" width="5" height="2.5" rx="0.5"></rect>
+                </svg>
             {/if}
         </button>
         <button
             class="nvjs-tb-arrow-btn"
-            class:active={openFlyout === "position"}
-            on:click={(e) => toggleFlyout("position", e)}
-            title={$t("tool.positionOptions")}
+            class:active={openFlyout === "projection-group"}
+            on:click={(e) => toggleFlyout("projection-group", e)}
+            title={getProjectionTitle(projectionTool)}
         >
             <svg width="7" height="7" viewBox="0 0 24 24" fill="currentColor">
                 <polygon points="0,0 24,12 0,24"></polygon>
             </svg>
         </button>
 
-        {#if openFlyout === "position"}
+        {#if openFlyout === "projection-group"}
             <div class="nvjs-tb-flyout">
-                <div class="nvjs-tb-flyout-header">{$t("group.positions")}</div>
+                <div class="nvjs-tb-flyout-header">{$t("group.projection")}</div>
                 <button
                     class="nvjs-tb-flyout-item"
-                    class:selected={positionTool === "long"}
+                    class:selected={projectionTool === "long"}
                     on:click={() => selectTool("long", "long")}
                 >
                     <span class="nvjs-flyout-icon">
@@ -1403,7 +1425,7 @@
                 </button>
                 <button
                     class="nvjs-tb-flyout-item"
-                    class:selected={positionTool === "short"}
+                    class:selected={projectionTool === "short"}
                     on:click={() => selectTool("short", "short")}
                 >
                     <span class="nvjs-flyout-icon">
@@ -1417,27 +1439,178 @@
                     </span>
                     <span>{$t("tool.positionShort")}</span>
                 </button>
+
+                <div class="nvjs-tb-flyout-divider"></div>
+                <div class="nvjs-tb-flyout-header">{$t("group.volumeBased")}</div>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={projectionTool === "volume-profile"}
+                    on:click={() => selectTool("volume-profile", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="4" y1="3" x2="4" y2="21"></line>
+                            <rect x="6" y="4" width="13" height="3" rx="0.5"></rect>
+                            <rect x="6" y="9" width="8" height="3" rx="0.5"></rect>
+                            <rect x="6" y="14" width="15" height="3" rx="0.5"></rect>
+                            <rect x="6" y="19" width="5" height="2.5" rx="0.5"></rect>
+                        </svg>
+                    </span>
+                    <span>{$t("tool.volumeProfile")}</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={projectionTool === "anchored-vwap"}
+                    on:click={() => selectTool("anchored-vwap", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 19C8 17 10 11 14 10S19 6 21 5"></path>
+                            <circle cx="4" cy="19" r="2" fill="currentColor"></circle>
+                        </svg>
+                    </span>
+                    <span>{$t("tool.anchoredVwap")}</span>
+                </button>
             </div>
         {/if}
     </div>
 
-    <!-- 7. Measure / Ruler Tool -->
-    <div class="nvjs-tb-item-wrapper">
+    <!-- 5. Text & Notes Tools (Grouped) with Flyout Arrow -->
+    <div class="nvjs-tb-item-wrapper has-arrow">
         <button
             class="nvjs-tb-btn"
-            class:active={activeTool === "measure"}
-            on:click={() => selectTool("measure", "nada")}
-            title={$t("tool.measure")}
+            class:active={textGroupTools.includes(activeTool)}
+            on:click={() => selectTool(textTool, "nada")}
+            title={getTextTitle(textTool)}
         >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M14.5 3.5L3.5 14.5a1.4 1.4 0 0 0 0 2l4 4a1.4 1.4 0 0 0 2 0L20.5 9.5a1.4 1.4 0 0 0 0-2l-4-4a1.4 1.4 0 0 0-2 0z"></path>
-                <line x1="13" y1="5" x2="15.5" y2="7.5"></line>
-                <line x1="11" y1="7" x2="12.5" y2="8.5"></line>
-                <line x1="9" y1="9" x2="11.5" y2="11.5"></line>
-                <line x1="7" y1="11" x2="8.5" y2="12.5"></line>
-                <line x1="5" y1="13" x2="7.5" y2="15.5"></line>
+            <TextToolIcon type={textTool} size={18} />
+        </button>
+        <button
+            class="nvjs-tb-arrow-btn"
+            class:active={openFlyout === "text-group"}
+            on:click={(e) => toggleFlyout("text-group", e)}
+            title={$t("tool.textOptions")}
+        >
+            <svg width="7" height="7" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="0,0 24,12 0,24"></polygon>
             </svg>
         </button>
+
+        {#if openFlyout === "text-group"}
+            <div class="nvjs-tb-flyout">
+                <div class="nvjs-tb-flyout-header">{$t("group.textNotes")}</div>
+                {#each textFlyoutTools as item}
+                    <button
+                        class="nvjs-tb-flyout-item"
+                        class:selected={textTool === item.type}
+                        on:click={() => selectTool(item.type, "nada")}
+                    >
+                        <span class="nvjs-flyout-icon">
+                            <TextToolIcon type={item.type} size={15} />
+                        </span>
+                        <span>{$t(item.label)}</span>
+                    </button>
+                {/each}
+            </div>
+        {/if}
+    </div>
+
+    <!-- 7. Measure / Range tools -->
+    <div class="nvjs-tb-item-wrapper has-arrow">
+        <button
+            class="nvjs-tb-btn"
+            class:active={measureGroupTools.includes(activeTool)}
+            on:click={() => selectTool(measureTool, "nada")}
+            title={getMeasureTitle(measureTool)}
+        >
+            {#if measureTool === "price-range"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="3" x2="12" y2="21"></line>
+                    <path d="M8 7l4-4 4 4"></path>
+                    <path d="M8 17l4 4 4-4"></path>
+                    <line x1="7" y1="12" x2="17" y2="12"></line>
+                </svg>
+            {:else if measureTool === "date-range"}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="3" y1="12" x2="21" y2="12"></line>
+                    <path d="M7 8l-4 4 4 4"></path>
+                    <path d="M17 8l4 4-4 4"></path>
+                    <line x1="12" y1="7" x2="12" y2="17"></line>
+                </svg>
+            {:else}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14.5 3.5L3.5 14.5a1.4 1.4 0 0 0 0 2l4 4a1.4 1.4 0 0 0 2 0L20.5 9.5a1.4 1.4 0 0 0 0-2l-4-4a1.4 1.4 0 0 0-2 0z"></path>
+                    <line x1="13" y1="5" x2="15.5" y2="7.5"></line>
+                    <line x1="11" y1="7" x2="12.5" y2="8.5"></line>
+                    <line x1="9" y1="9" x2="11.5" y2="11.5"></line>
+                    <line x1="7" y1="11" x2="8.5" y2="12.5"></line>
+                    <line x1="5" y1="13" x2="7.5" y2="15.5"></line>
+                </svg>
+            {/if}
+        </button>
+        <button
+            class="nvjs-tb-arrow-btn"
+            class:active={openFlyout === "measure-group"}
+            on:click={(e) => toggleFlyout("measure-group", e)}
+            title={getMeasureTitle(measureTool)}
+        >
+            <svg width="7" height="7" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="0,0 24,12 0,24"></polygon>
+            </svg>
+        </button>
+
+        {#if openFlyout === "measure-group"}
+            <div class="nvjs-tb-flyout">
+                <div class="nvjs-tb-flyout-header">{$t("group.measure")}</div>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={measureTool === "price-range"}
+                    on:click={() => selectTool("price-range", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="12" y1="3" x2="12" y2="21"></line>
+                            <path d="M8 7l4-4 4 4"></path>
+                            <path d="M8 17l4 4 4-4"></path>
+                            <line x1="7" y1="12" x2="17" y2="12"></line>
+                        </svg>
+                    </span>
+                    <span>{$t("tool.priceRange")}</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={measureTool === "date-range"}
+                    on:click={() => selectTool("date-range", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="3" y1="12" x2="21" y2="12"></line>
+                            <path d="M7 8l-4 4 4 4"></path>
+                            <path d="M17 8l4 4-4 4"></path>
+                            <line x1="12" y1="7" x2="12" y2="17"></line>
+                        </svg>
+                    </span>
+                    <span>{$t("tool.dateRange")}</span>
+                </button>
+                <button
+                    class="nvjs-tb-flyout-item"
+                    class:selected={measureTool === "measure"}
+                    on:click={() => selectTool("measure", "nada")}
+                >
+                    <span class="nvjs-flyout-icon">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14.5 3.5L3.5 14.5a1.4 1.4 0 0 0 0 2l4 4a1.4 1.4 0 0 0 2 0L20.5 9.5a1.4 1.4 0 0 0 0-2l-4-4a1.4 1.4 0 0 0-2 0z"></path>
+                            <line x1="13" y1="5" x2="15.5" y2="7.5"></line>
+                            <line x1="11" y1="7" x2="12.5" y2="8.5"></line>
+                            <line x1="9" y1="9" x2="11.5" y2="11.5"></line>
+                            <line x1="7" y1="11" x2="8.5" y2="12.5"></line>
+                            <line x1="5" y1="13" x2="7.5" y2="15.5"></line>
+                        </svg>
+                    </span>
+                    <span>{$t("tool.datePriceRange")}</span>
+                </button>
+            </div>
+        {/if}
     </div>
 
     <div class="nvjs-tb-divider"></div>

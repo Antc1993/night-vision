@@ -1,0 +1,277 @@
+// Navy ~ 0.2-lite
+// <ds>Anchored VWAP: click a bar to anchor the VWAP line</ds>
+
+[OVERLAY name = VwapTool, ctx = Canvas, verion = 1.0.0]
+
+let vwaps = {}
+let startDrawTool = false
+
+init() {
+    for (var v of $core.dataExt.vwaps || []) {
+        vwaps[v.uuid] = new $lib.AnchoredVwap($core, v, false)
+        vwaps[v.uuid].onSelect = vwapSelected
+        if (v.isDrawing) vwaps[v.uuid].selected = true
+    }
+
+    const handleToolVwap = event => {
+        startDrawTool = true
+    }
+    $events.on($core.uuid + ':tool-anchored-vwap', handleToolVwap)
+    if ($core.dataExt && $core.dataExt.uuid) {
+        $events.on($core.dataExt.uuid + ':tool-anchored-vwap', handleToolVwap)
+    }
+
+    $events.on($core.uuid + ':tool-started', activeUuid => {
+        if (activeUuid !== $core.uuid) {
+            startDrawTool = false
+        }
+    })
+
+    $events.on($core.uuid + ':delete-tool', uuid => {
+        if (vwaps[uuid]) removeVwap(uuid)
+    })
+
+    $events.on('delete-all-tools', () => {
+        for (var uuid in vwaps) delete vwaps[uuid]
+        $core.dataExt.vwaps = []
+        $events.emit('update-layout')
+        $events.emit('selection-event', null)
+    })
+
+    $events.on($core.uuid + ':selection-event', data => {
+        if (data && data.overlayUuid !== $core.uuid) {
+            let changed = false
+            for (var uuid in vwaps) {
+                if (vwaps[uuid].selected) {
+                    vwaps[uuid].selected = false
+                    changed = true
+                }
+            }
+            if (changed) $events.emit('update-layout')
+        }
+    })
+
+    $events.on($core.uuid + ':update-settings', data => {
+        const { uuid, settings, p1 } = data
+        if (vwaps[uuid]) {
+            if (settings) {
+                vwaps[uuid].data.settings = Object.assign(
+                    vwaps[uuid].data.settings || {}, settings
+                )
+            }
+            if (p1) {
+                vwaps[uuid].data.p1 = p1
+                if (vwaps[uuid].pins[0]) {
+                    vwaps[uuid].pins[0].t = p1[0]
+                    vwaps[uuid].pins[0].y$ = p1[1]
+                }
+            }
+            const d = ($core.dataExt.vwaps || []).find(x => x.uuid === uuid)
+            if (d) {
+                if (settings) d.settings = Object.assign(d.settings || {}, settings)
+                if (p1) d.p1 = p1
+            }
+            vwaps[uuid]._seriesKey = null
+            $events.emit('update-layout')
+        }
+    })
+}
+
+draw(ctx) {
+    for (var v of Object.values(vwaps)) {
+        v.draw(ctx)
+    }
+}
+
+snapBar(t) {
+    const hub = $core.hub
+    const data = (hub && hub.mainOv && hub.mainOv.data) || []
+    if (!data.length) return null
+    let best = null
+    let bestD = Infinity
+    for (var i = 0; i < data.length; i++) {
+        const d = Math.abs(data[i][0] - t)
+        if (d < bestD) {
+            bestD = d
+            best = data[i]
+        }
+    }
+    return best
+}
+
+newVwap(event) {
+    if (!$core.dataExt.vwaps) {
+        $core.dataExt.vwaps = []
+    }
+
+    const cursor = $core.cursor || {}
+    const mouse = $core.mouse || {}
+    const layout = $core.layout
+
+    const cx = cursor.x !== undefined ? cursor.x : (mouse.x !== undefined ? mouse.x : 0)
+    const cy = cursor.y !== undefined ? cursor.y : (mouse.y !== undefined ? mouse.y : 0)
+
+    const x2tFn = layout ? (layout.x2time || layout.x2t) : null
+    let t = (cursor.time != null && !isNaN(cursor.time)) ? cursor.time : cursor.ti
+    if ((t == null || isNaN(t)) && x2tFn) t = x2tFn.call(layout, cx)
+    let $ = layout ? layout.y2value(cy) : 0
+
+    const bar = snapBar(t)
+    if (bar) {
+        t = bar[0]
+        $ = bar[4]
+    }
+
+    const uuid = $lib.Utils.uuid3()
+    const data = {
+        type: 'anchored-vwap',
+        p1: [t, $],
+        uuid: uuid,
+        settings: Object.assign({
+            color: '#2962ff',
+            lineWidth: 2,
+            lineStyle: 'solid',
+            showLabel: true,
+            showPriceLabel: true,
+            band1Upper: true,
+            band1Lower: true,
+            band1Color: '#4caf50',
+            band1Fill: true,
+            band1FillColor: '#4caf50',
+            band2Upper: true,
+            band2Lower: true,
+            band2Color: '#9e9d24',
+            band3Upper: true,
+            band3Lower: true,
+            band3Color: '#26a69a'
+        }, $core.hub.getToolDefaults('anchored-vwap') || {})
+    }
+
+    $core.dataExt.vwaps.push(data)
+    vwaps[uuid] = new $lib.AnchoredVwap($core, data, false)
+    vwaps[uuid].onSelect = vwapSelected
+    vwaps[uuid].selected = true
+
+    startDrawTool = false
+    $events.emit('scroll-lock', false)
+    $events.emit('hub:set-drawing-in-progress', false)
+    $events.emit('hub:set-drawing-tool', null)
+    $events.emit('update-layout')
+    vwapSelected(uuid, false)
+    if (event) event.__toolCaptured = true
+}
+
+vwapSelected($uuid, openSettings = false) {
+    let selected = null
+    for (var uuid in vwaps) {
+        vwaps[uuid].selected = uuid === $uuid
+        if (vwaps[uuid].selected) selected = vwaps[uuid]
+    }
+    $events.emit('update-layout')
+
+    if (selected) {
+        $events.emit('selection-event', {
+            uuid: $uuid,
+            overlayUuid: $core.uuid,
+            type: 'anchored-vwap',
+            settings: selected.data.settings || {},
+            data: selected.data,
+            x: $core.mouse ? $core.mouse.x : 0,
+            y: $core.mouse ? $core.mouse.y : 0,
+            gridOffset: $core.layout.sbMax[0],
+            paneOffset: $core.layout.offset,
+            openSettings: openSettings
+        })
+    } else {
+        $events.emit('selection-event', null)
+    }
+}
+
+removeVwap(uuid) {
+    delete vwaps[uuid]
+    $core.dataExt.vwaps = ($core.dataExt.vwaps || []).filter(x => x.uuid !== uuid)
+    $events.emit('update-layout')
+    $events.emit('selection-event', null)
+}
+
+propagate(name, event) {
+    const list = (name === 'mousedown' || name === 'click' || name === 'dblclick')
+        ? Object.values(vwaps).slice().reverse()
+        : Object.values(vwaps)
+    for (var v of list) {
+        if (v[name]) v[name](event)
+    }
+}
+
+mousedown(event) {
+    if (startDrawTool) {
+        newVwap(event)
+        return
+    }
+
+    if ($core.hub?.isDrawingMode && $core.hub.isDrawingMode()) return
+    if (event && (event.__toolCaptured || $lib.Utils.defaultPrevented(event))) return
+
+    if (event && event.detail === 2) {
+        for (var v of Object.values(vwaps).slice().reverse()) {
+            if (v.collision() || v.pins.some(p => p.hover())) {
+                vwapSelected(v.data.uuid, true)
+                event.__toolCaptured = true
+                return
+            }
+        }
+    }
+
+    let hit = false
+    for (var v2 of Object.values(vwaps).slice().reverse()) {
+        if (v2.collision() || v2.pins.some(p => p.hover())) {
+            hit = true
+            break
+        }
+    }
+
+    if (!hit) {
+        const hadSelected = Object.values(vwaps).some(x => x.selected)
+        if (hadSelected) vwapSelected(null)
+    }
+
+    $events.emit('update-layout')
+    propagate('mousedown', event)
+}
+
+mouseup(event) {
+    propagate('mouseup', event)
+}
+
+mousemove(event) {
+    propagate('mousemove', event)
+}
+
+dblclick(event) {
+    if (startDrawTool) return
+    if ($core.hub?.isDrawingMode && $core.hub.isDrawingMode()) return
+    for (var v of Object.values(vwaps).slice().reverse()) {
+        if (v.collision() || v.pins.some(p => p.hover())) {
+            vwapSelected(v.data.uuid, true)
+            if (event) {
+                event.__toolCaptured = true
+                if (event.stopPropagation) event.stopPropagation()
+            }
+            return
+        }
+    }
+}
+
+keydown(event) {
+    if (event.code === 'Escape' && startDrawTool) {
+        startDrawTool = false
+        $events.emit('hub:set-drawing-tool', null)
+        return
+    }
+    if (event.code === 'Backspace' || event.code === 'Delete') {
+        const s = Object.values(vwaps).find(x => x.selected)
+        if (s) removeVwap(s.data.uuid)
+    }
+}
+
+legend() => null

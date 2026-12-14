@@ -25,6 +25,7 @@ const DEFAULT_TOOLS = [
     { name: 'FibonacciRetracementTool', type: 'FibonacciRetracementTool' },
     { name: 'MeasureTool', type: 'MeasureTool' },
     { name: 'TextTool', type: 'TextTool' },
+    { name: 'VwapTool', type: 'VwapTool' },
     { name: 'PositionTool', type: 'PositionTool' },
     { name: 'RangeTool', type: 'RangeTool' }
 ]

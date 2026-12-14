@@ -234,6 +234,9 @@
         scan.updatePanesHash();
         update();
         events.emit("remake-grid");
+        // Let range listeners (e.g. history pagination) react after a
+        // full rebuild, including pane reordering.
+        if (Array.isArray(range)) events.emit("$range-update", range);
     }
 
     // Instant range update

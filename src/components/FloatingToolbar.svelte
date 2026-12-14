@@ -22,6 +22,8 @@
     import PositionStyle from "./toolSettings/styles/PositionStyle.svelte";
     import BrushStyle from "./toolSettings/styles/BrushStyle.svelte";
     import PatternStyle from "./toolSettings/styles/PatternStyle.svelte";
+    import VolumeProfileStyle from "./toolSettings/styles/VolumeProfileStyle.svelte";
+    import VwapStyle from "./toolSettings/styles/VwapStyle.svelte";
 
     export let props = {};
     export let layout = {};
@@ -56,6 +58,19 @@
     let modalY = 0;
     let modalDragging = false;
     let modalDragStart = { x: 0, y: 0 };
+
+    const TEXT_TYPES = [
+        "text",
+        "anchored-text",
+        "note",
+        "anchored-note",
+        "callout",
+        "comment",
+        "price-label",
+        "price-note",
+        "signal",
+        "flag"
+    ];
 
     const styleComponents = {
         line: LineStyle,
@@ -93,11 +108,15 @@
         abcd: PatternStyle,
         "triangle-pattern": PatternStyle,
         "three-drives": PatternStyle,
+        "volume-profile": VolumeProfileStyle,
+        "anchored-vwap": VwapStyle,
         fibonacci: FibonacciStyle,
         "fibo-circle": FibonacciStyle,
         "fibo-wedge": FibonacciStyle,
         "fibo-extension": FibonacciStyle,
         measure: MeasureStyle,
+        "price-range": MeasureStyle,
+        "date-range": MeasureStyle,
         range: MeasureStyle,
         text: TextStyle,
         "price-label": TextStyle,
@@ -105,6 +124,10 @@
         short: PositionStyle,
         position: PositionStyle,
     };
+
+    for (const t of TEXT_TYPES) {
+        styleComponents[t] = TextStyle;
+    }
 
     const colorPalette = [
         ["#ffffff", "#e0e3eb", "#9598a1", "#5d606b", "#2a2e39", "#131722", "#000000"],
@@ -131,7 +154,8 @@
     }
 
     function hasBorder(type) {
-        return type !== "text" && !["fibonacci", "fibo-circle", "fibo-wedge", "fibo-extension"].includes(type);
+        return !TEXT_TYPES.includes(type) &&
+            !["fibonacci", "fibo-circle", "fibo-wedge", "fibo-extension"].includes(type);
     }
 
     function hasFill(type) {
@@ -156,26 +180,31 @@
             "fibo-wedge",
             "fibo-extension",
             "measure",
+            "price-range",
+            "date-range",
             "range",
             "position",
             "long",
             "short",
-            "text",
-            "price-label"
+            ...TEXT_TYPES
         ].includes(type);
     }
 
     function hasLineWidth(type) {
-        return type !== "text" && type !== "price-label";
+        return !TEXT_TYPES.includes(type);
     }
 
     function hasLineStyle(type) {
-        return type !== "text" && type !== "price-label" &&
+        return !TEXT_TYPES.includes(type) &&
             type !== "brush" && type !== "highlighter";
     }
 
     function hasTextColor(type) {
-        return ["text", "price-label"].includes(type);
+        return TEXT_TYPES.includes(type);
+    }
+
+    function hasSecondPoint(type) {
+        return type === "callout" || !TEXT_TYPES.includes(type);
     }
 
     function togglePopover(name, e) {
@@ -272,9 +301,33 @@
                 return $t("tool.fibExtension");
             case "measure":
             case "range":
-                return $t("tool.measure");
+                return $t("tool.datePriceRange");
+            case "price-range":
+                return $t("tool.priceRange");
+            case "date-range":
+                return $t("tool.dateRange");
             case "text":
                 return $t("tool.text");
+            case "volume-profile":
+                return $t("tool.volumeProfile");
+            case "anchored-vwap":
+                return $t("tool.anchoredVwap");
+            case "anchored-text":
+                return $t("tool.textAnchored");
+            case "note":
+                return $t("tool.note");
+            case "anchored-note":
+                return $t("tool.noteAnchored");
+            case "callout":
+                return $t("tool.callout");
+            case "comment":
+                return $t("tool.comment");
+            case "price-note":
+                return $t("tool.priceNote");
+            case "signal":
+                return $t("tool.signal");
+            case "flag":
+                return $t("tool.flagMark");
             case "long":
                 return $t("tool.long");
             case "short":
@@ -306,7 +359,9 @@
 
             if (data.openSettings) {
                 settingsOpen = true;
-                activeTab = "style";
+                activeTab = ["note", "anchored-note", "signal"].includes(data.type)
+                    ? "text"
+                    : "style";
                 const grid = (layout.grids || [])[0] || { width: props.width || 800, height: 500 };
                 modalX = Math.max(20, (grid.width - 400) / 2);
                 modalY = Math.max(20, 60);
@@ -886,7 +941,7 @@
                         bind:p1Bar={coordP1Bar}
                         bind:p2Price={coordP2Price}
                         bind:p2Bar={coordP2Bar}
-                        hasP2={selectedTool.type !== "horizontal" && selectedTool.type !== "vertical" && selectedTool.type !== "ray" && selectedTool.type !== "horizontal-ray" && selectedTool.type !== "text" && selectedTool.type !== "price-label" && selectedTool.type !== "brush" && selectedTool.type !== "highlighter"}
+                        hasP2={selectedTool.type !== "horizontal" && selectedTool.type !== "vertical" && selectedTool.type !== "ray" && selectedTool.type !== "horizontal-ray" && selectedTool.type !== "anchored-vwap" && hasSecondPoint(selectedTool.type) && selectedTool.type !== "brush" && selectedTool.type !== "highlighter"}
                         onUpdate={() => emitUpdate(true)}
                     />
                 {:else if activeTab === "text"}

@@ -7,6 +7,7 @@ let timeId = null
 let mouseX = 0
 let texts = {} // Text objects stored by uuid
 let startDrawTool = false
+let drawingText = null
 
 init() {
     // Restore texts from dataExt
@@ -19,8 +20,8 @@ init() {
         texts[t.uuid].onSelect = textSelected
     }
 
-    const handleToolText = event => {
-        startDrawTool = 'text'
+    const handleToolText = variant => {
+        startDrawTool = (variant && variant !== 'nada') ? variant : 'text'
     }
     const handleToolPriceLabel = event => {
         startDrawTool = 'price-label'
@@ -65,7 +66,7 @@ init() {
     })
 
     $events.on($core.uuid + ':update-settings', data => {
-        const { uuid, settings, p1, text } = data
+        const { uuid, settings, p1, p2, text } = data
         if (texts[uuid]) {
             if (settings) {
                 texts[uuid].data.settings = Object.assign(texts[uuid].data.settings || {}, settings)
@@ -81,6 +82,13 @@ init() {
                     texts[uuid].pins[0].y$ = p1[1]
                 }
             }
+            if (p2 && texts[uuid].data.type === 'callout') {
+                texts[uuid].data.p2 = p2
+                if (texts[uuid].pins[1]) {
+                    texts[uuid].pins[1].t = p2[0]
+                    texts[uuid].pins[1].y$ = p2[1]
+                }
+            }
             const d = $core.dataExt.texts.find(x => x.uuid === uuid)
             if (d) {
                 if (settings) d.settings = Object.assign(d.settings || {}, settings)
@@ -89,6 +97,7 @@ init() {
                     if (d.settings) d.settings.text = text
                 }
                 if (p1) d.p1 = p1
+                if (p2 && d.type === 'callout') d.p2 = p2
             }
             $events.emit('update-layout')
         }
@@ -137,22 +146,142 @@ newText(toolType = 'text') {
         }
         $core.dataExt.texts.push(textData)
         texts[uuid] = new $lib.PriceLabel($core, textData, true)
-    } else {
+    } else if (toolType === 'callout') {
         textData = {
-            type: 'text',
+            type: 'callout',
             p1: [t, $],
-            text: 'Texto',
+            p2: [t, $],
+            text: 'Leyenda',
+            isDrawing: true,
             settings: Object.assign({
-                color: '#ffffff',
-                backColor: 'rgba(18, 22, 34, 0.9)',
-                fontSize: 14,
+                color: '#26a69a',
+                backColor: 'rgba(38, 166, 154, 0.45)',
+                textColor: '#ffffff',
+                fontSize: 13,
                 bold: false,
                 italic: false,
-                showBackground: false,
-                border: false
-            }, $core.hub.getToolDefaults('text') || {}),
+                border: false,
+                showBackground: true
+            }, $core.hub.getToolDefaults('callout') || {}),
             uuid: uuid
         }
+
+        $core.dataExt.texts.push(textData)
+        texts[uuid] = new $lib.TextAnnotation($core, textData, false)
+        texts[uuid].onSelect = textSelected
+        texts[uuid].selected = true
+        texts[uuid].isDrawing = true
+        drawingText = uuid
+        startDrawTool = false
+
+        $events.emit('tool-started', $core.uuid)
+        $events.emit('scroll-lock', true)
+        $events.emit('hub:set-drawing-in-progress', true)
+        $events.emit('update-layout')
+        return
+    } else if (toolType === 'signal') {
+        const barRow = snapBarRow(t)
+        if (barRow) t = barRow[0]
+        const barClose = barRow
+            ? (barRow[4] != null ? barRow[4] : barRow[1])
+            : null
+
+        let p2 = [t, $]
+        if (layout && layout.y2value) {
+            p2 = [t, layout.y2value(cy - 70)]
+        }
+
+        textData = {
+            type: 'signal',
+            p1: barRow ? [barRow[0], barClose] : [t, $],
+            p2: p2,
+            barHigh: barRow ? barRow[2] : undefined,
+            barLow: barRow ? barRow[3] : undefined,
+            text: '',
+            settings: Object.assign({
+                color: '#787b86',
+                backColor: 'rgba(30, 34, 45, 0.96)',
+                textColor: '#ffffff',
+                fontSize: 13,
+                bold: false,
+                italic: false,
+                border: false,
+                showBackground: true
+            }, $core.hub.getToolDefaults('signal') || {}),
+            uuid: uuid
+        }
+
+        $core.dataExt.texts.push(textData)
+        texts[uuid] = new $lib.TextAnnotation($core, textData, false)
+        texts[uuid].onSelect = textSelected
+        texts[uuid].selected = true
+        startDrawTool = false
+
+        $events.emit('scroll-lock', false)
+        $events.emit('hub:set-drawing-in-progress', false)
+        $events.emit('hub:set-drawing-tool', null)
+        $events.emit('update-layout')
+        textSelected(uuid, true)
+        return
+    } else {
+        const presets = {
+            'text': {
+                text: 'Texto', color: '#ffffff', textColor: '#ffffff',
+                backColor: 'rgba(18, 22, 34, 0.9)', showBackground: false
+            },
+            'anchored-text': {
+                text: 'Texto', color: '#ffffff', textColor: '#ffffff',
+                backColor: 'rgba(18, 22, 34, 0.9)', showBackground: false
+            },
+            'note': {
+                text: '', color: '#2962ff', textColor: '#d1d4dc',
+                backColor: '#2962ff', showBackground: false
+            },
+            'anchored-note': {
+                text: '', color: '#2962ff', textColor: '#d1d4dc',
+                backColor: '#2962ff', showBackground: false
+            },
+            'callout': {
+                text: 'Leyenda', color: '#2962ff', textColor: '#ffffff',
+                backColor: 'rgba(30, 34, 45, 0.95)', showBackground: true
+            },
+            'comment': {
+                text: 'Comentario', color: '#2962ff', textColor: '#ffffff',
+                backColor: '#2962ff', showBackground: true
+            },
+            'price-note': {
+                text: 'Nota', color: '#e0b33a', textColor: '#131722',
+                backColor: '#f7d154', showBackground: true
+            },
+            'signal': {
+                text: '', color: '#787b86', textColor: '#ffffff',
+                backColor: 'rgba(30, 34, 45, 0.96)', showBackground: true
+            },
+            'flag': {
+                text: 'Marca', color: '#ffffff', textColor: '#ffffff',
+                backColor: 'rgba(18, 22, 34, 0.9)', showBackground: false
+            }
+        }
+        const preset = presets[toolType] || presets['text']
+
+        textData = {
+            type: toolType,
+            p1: [t, $],
+            text: preset.text,
+            settings: Object.assign({
+                fontSize: 13,
+                bold: false,
+                italic: false,
+                border: false
+            }, preset, $core.hub.getToolDefaults(toolType) || {}),
+            uuid: uuid
+        }
+
+        // Anchored variants stay fixed in screen pixels
+        if (toolType === 'anchored-text' || toolType === 'anchored-note') {
+            textData.screenP1 = [cx, cy]
+        }
+
         $core.dataExt.texts.push(textData)
         texts[uuid] = new $lib.TextAnnotation($core, textData, true)
     }
@@ -166,6 +295,46 @@ newText(toolType = 'text') {
     $events.emit('hub:set-drawing-tool', null)
     $events.emit('update-layout')
     startDrawTool = false
+}
+
+snapBarRow(t) {
+    const hub = $core.hub
+    if (!hub || !hub.mainOv) return null
+    const data = (hub.mainOv.dataSubset && hub.mainOv.dataSubset.length)
+        ? hub.mainOv.dataSubset
+        : (hub.mainOv.data || [])
+    if (!data.length) return null
+
+    let best = null
+    let bestD = Infinity
+    for (let i = 0; i < data.length; i++) {
+        const row = data[i]
+        if (!row || row[0] == null) continue
+        const d = Math.abs(row[0] - t)
+        if (d < bestD) {
+            bestD = d
+            best = row
+        }
+    }
+    return best
+}
+
+eventPoint(event) {
+    const layout = $core.layout
+    const cursor = $core.cursor || {}
+    const mouse = $core.mouse || {}
+
+    let x = event && event.layerX != null ? event.layerX : cursor.x
+    if (x === undefined) x = mouse.x
+    let y = event && event.layerY != null ? event.layerY : cursor.y
+    if (y === undefined) y = mouse.y
+
+    const x2t = layout ? (layout.x2time || layout.x2t) : null
+    let t = x2t && x !== undefined ? x2t.call(layout, x) : cursor.time
+    let $ = layout && y !== undefined ? layout.y2value(y) : null
+
+    if (t == null || isNaN(t) || $ == null || isNaN($)) return null
+    return [t, $]
 }
 
 textSelected($uuid, openSettings = false) {
@@ -225,8 +394,32 @@ dblclick(event) {
 }
 
 mousedown(event) {
+    if (drawingText) {
+        const annotation = texts[drawingText]
+        if (annotation) {
+            const pt = eventPoint(event)
+            if (pt) {
+                annotation.data.p2 = pt
+                if (annotation.pins[1]) {
+                    annotation.pins[1].t = pt[0]
+                    annotation.pins[1].y$ = pt[1]
+                }
+            }
+            annotation.data.isDrawing = false
+            annotation.isDrawing = false
+            drawingText = null
+            $events.emit('scroll-lock', false)
+            $events.emit('hub:set-drawing-in-progress', false)
+            $events.emit('hub:set-drawing-tool', null)
+            $events.emit('update-layout')
+            textSelected(annotation.data.uuid)
+        }
+        if (event) event.__toolCaptured = true
+        return
+    }
+
     if (startDrawTool) {
-        newText(startDrawTool === 'price-label' ? 'price-label' : 'text')
+        newText(startDrawTool || 'text')
         if (event) event.__toolCaptured = true
         return
     }
@@ -275,10 +468,33 @@ mouseup(event) {
 }
 
 mousemove(event) {
+    if (drawingText) {
+        const annotation = texts[drawingText]
+        const pt = eventPoint(event)
+        if (annotation && pt) {
+            annotation.data.p2 = pt
+            if (annotation.pins[1]) {
+                annotation.pins[1].t = pt[0]
+                annotation.pins[1].y$ = pt[1]
+            }
+            $events.emit('update-layout')
+        }
+        return
+    }
+
     propagate('mousemove', event)
 }
 
 keydown(event) {
+    if (event.code === 'Escape' && drawingText) {
+        removeText(drawingText)
+        drawingText = null
+        $events.emit('scroll-lock', false)
+        $events.emit('hub:set-drawing-in-progress', false)
+        $events.emit('hub:set-drawing-tool', null)
+        return
+    }
+
     if (event.code === 'Escape' && startDrawTool) {
         startDrawTool = false
         $events.emit('hub:set-drawing-tool', null)

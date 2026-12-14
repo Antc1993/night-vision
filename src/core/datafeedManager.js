@@ -27,7 +27,10 @@ export default class DatafeedManager {
         this.needsScroll = false;
 
         this._boundRangeUpdate = this.onRangeUpdate.bind(this);
-        this.chart.events.on('app:$range-update', this._boundRangeUpdate);
+        // The chart emits both events: "$range-update" for programmatic
+        // range changes and "range-changed" while panning/zooming.
+        this.chart.events.on('$range-update', this._boundRangeUpdate);
+        this.chart.events.on('range-changed', this._boundRangeUpdate);
 
         this.init();
     }
@@ -435,6 +438,7 @@ export default class DatafeedManager {
         if (this.datafeed) {
             this.datafeed.unsubscribeBars(this.subscriberUID);
         }
-        this.chart.events.off('app:$range-update', this._boundRangeUpdate);
+        this.chart.events.off('$range-update', this._boundRangeUpdate);
+        this.chart.events.off('range-changed', this._boundRangeUpdate);
     }
 }

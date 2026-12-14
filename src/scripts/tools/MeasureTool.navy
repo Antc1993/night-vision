@@ -18,8 +18,8 @@ init() {
         }
     }
 
-    const handleToolMeasure = event => {
-        startDrawTool = true
+    const handleToolMeasure = variant => {
+        startDrawTool = (variant && variant !== 'nada') ? variant : 'measure'
     }
     $events.on($core.uuid + ':tool-measure', handleToolMeasure)
     if ($core.dataExt && $core.dataExt.uuid) {
@@ -103,7 +103,7 @@ draw(ctx) {
     }
 }
 
-newMeasure() {
+newMeasure(type = 'measure', event) {
     // Clear any previous measure
     for (var u of Object.keys(measures)) {
         removeMeasure(u)
@@ -129,11 +129,11 @@ newMeasure() {
     let uuid = $lib.Utils.uuid3()
 
     let m = {
-        type: 'measure',
+        type: type,
         p1: [t, $],
         p2: [t, $],
         uuid: uuid,
-        settings: Object.assign({}, $core.hub.getToolDefaults('measure') || {}),
+        settings: Object.assign({}, $core.hub.getToolDefaults(type) || {}),
         isDrawing: true
     }
 
@@ -162,7 +162,7 @@ measureSelected($uuid, openSettings = false) {
         $events.emit('selection-event', {
             uuid: $uuid,
             overlayUuid: $core.uuid,
-            type: 'measure',
+            type: selectedMeasure.data.type || 'measure',
             settings: selectedMeasure.data.settings || {},
             data: selectedMeasure.data,
             x: $core.mouse ? $core.mouse.x : 0,
@@ -193,7 +193,7 @@ propagate(name, data) {
 
 mousedown(event) {
     if (startDrawTool) {
-        newMeasure(event)
+        newMeasure(startDrawTool === true ? 'measure' : (startDrawTool || 'measure'), event)
         if (event) event.__toolCaptured = true
         return
     }

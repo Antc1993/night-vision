@@ -154,6 +154,19 @@ export default class Measure {
 
         if (!p1 || !p2 || !layout) return
 
+        const type = this.data.type || 'measure'
+
+        // Price ranges are vertical only; date ranges horizontal only
+        if (type === 'price-range') {
+            p2[0] = p1[0]
+            if (this.pins[1]) this.pins[1].t = p1[0]
+            this.data.p2 = [p2[0], p2[1]]
+        } else if (type === 'date-range') {
+            p2[1] = p1[1]
+            if (this.pins[1]) this.pins[1].y$ = p1[1]
+            this.data.p2 = [p2[0], p2[1]]
+        }
+
         const x1 = layout.time2x(p1[0])
         const y1 = layout.value2y(p1[1])
         const x2 = layout.time2x(p2[0])
@@ -177,7 +190,13 @@ export default class Measure {
 
         // 1. Draw Background Area
         ctx.fillStyle = this.colorWithOpacity(mainColor, bgOpacity)
-        ctx.fillRect(minX, minY, width, height)
+        if (type === 'price-range') {
+            ctx.fillRect(x1 - 1.5, minY, 3, height)
+        } else if (type === 'date-range') {
+            ctx.fillRect(minX, y1 - 1.5, width, 3)
+        } else {
+            ctx.fillRect(minX, minY, width, height)
+        }
 
         // 2. Draw Dashed Border
         ctx.setLineDash([4, 4])
@@ -274,20 +293,29 @@ export default class Measure {
         const line2 = `${displayBars} ${translate(get(lang), "measure.bars")}, ${displayDuration}`
         const line3 = totalVol > 0 ? `Vol. ${this.formatVol(totalVol)}` : null
 
+        const showPrice = type !== 'date-range'
+        const showTime = type !== 'price-range'
+
         // 5. Draw Information Badge
+        const lines = []
+        if (showPrice) lines.push({ text: line1, font: 'bold 12px sans-serif' })
+        if (showTime) lines.push({ text: line2, font: '11px sans-serif' })
+        if (type === 'measure' && line3) {
+            lines.push({ text: line3, font: '10px sans-serif' })
+        }
+
         ctx.save()
-        ctx.font = 'bold 12px sans-serif'
-        const w1 = ctx.measureText(line1).width
-        ctx.font = '11px sans-serif'
-        const w2 = ctx.measureText(line2).width
-        const w3 = line3 ? ctx.measureText(line3).width : 0
+        let maxTextW = 0
+        for (const l of lines) {
+            ctx.font = l.font
+            maxTextW = Math.max(maxTextW, ctx.measureText(l.text).width)
+        }
         ctx.restore()
 
-        const maxTextW = Math.max(w1, w2, w3)
-        const badgeWidth = Math.max(160, Math.round(maxTextW + 30))
-        const badgeHeight = line3 ? 56 : 42
+        const badgeWidth = Math.max(150, Math.round(maxTextW + 30))
+        const badgeHeight = lines.length * 16 + 14
         const badgeX = Math.min(Math.max(minX + (width - badgeWidth) / 2, 8), (layout.width || 800) - badgeWidth - 8)
-        
+
         let badgeY = maxY + 8
         if (badgeY + badgeHeight > (layout.height || 600) - 8) {
             badgeY = minY - badgeHeight - 8
@@ -315,16 +343,11 @@ export default class Measure {
         // Text inside badge
         ctx.fillStyle = '#ffffff'
         ctx.textAlign = 'center'
-
-        ctx.font = 'bold 12px sans-serif'
-        ctx.fillText(line1, badgeX + badgeWidth / 2, badgeY + 16)
-
-        ctx.font = '11px sans-serif'
-        ctx.fillText(line2, badgeX + badgeWidth / 2, badgeY + 32)
-
-        if (line3) {
-            ctx.font = '10px sans-serif'
-            ctx.fillText(line3, badgeX + badgeWidth / 2, badgeY + 47)
+        let textY = badgeY + 15
+        for (const l of lines) {
+            ctx.font = l.font
+            ctx.fillText(l.text, badgeX + badgeWidth / 2, textY)
+            textY += 16
         }
 
         // 6. Draw Pins

@@ -8,6 +8,7 @@
 <div class="tv-text-container">
     <div class="tv-field-row full-col">
         <label for="nvjs-tool-text">{$t("text.figureText")}</label>
+        <!-- svelte-ignore a11y-autofocus -->
         <input
             id="nvjs-tool-text"
             type="text"
@@ -15,6 +16,7 @@
             placeholder={$t("text.placeholder")}
             bind:value={text}
             on:input={() => onUpdate()}
+            autofocus
         />
     </div>
 </div>

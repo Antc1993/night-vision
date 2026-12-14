@@ -19,11 +19,16 @@ init() {
     }
 
     const handleToolRect = event => {
-        startDrawTool = true
+        startDrawTool = 'segment'
+    }
+    const handleToolVolumeProfile = event => {
+        startDrawTool = 'volume-profile'
     }
     $events.on($core.uuid + ':tool-rectangle', handleToolRect)
+    $events.on($core.uuid + ':tool-volume-profile', handleToolVolumeProfile)
     if ($core.dataExt && $core.dataExt.uuid) {
         $events.on($core.dataExt.uuid + ':tool-rectangle', handleToolRect)
+        $events.on($core.dataExt.uuid + ':tool-volume-profile', handleToolVolumeProfile)
     }
 
     $events.on($core.uuid + ':tool-started', activeUuid => {
@@ -106,7 +111,7 @@ draw(ctx) {
     }
 }
 
-newRectangle() {
+newRectangle(type = 'segment', event) {
 
     if (!$core.dataExt.rectangles) {
         $core.dataExt.rectangles = []
@@ -127,12 +132,35 @@ newRectangle() {
     let $ = layout ? layout.y2value(cy) : 0
     let uuid = $lib.Utils.uuid3()
 
+    const isVP = type === 'volume-profile'
+    const defaults = isVP
+        ? {
+            color: '#2962ff',
+            lineWidth: 1,
+            lineStyle: 'solid',
+            showBackground: true,
+            backgroundOpacity: 5,
+            fillOpacity: 65,
+            profileWidth: 92,
+            orientation: 'right',
+            upColor: '#089981',
+            downColor: '#f23645',
+            pocColor: '#ff9800',
+            rows: 24,
+            valueArea: 70,
+            showPOC: true
+        }
+        : {}
+
     let rect = {
-        type: 'segment',
+        type: type || 'segment',
         p1: [t, $],
         p2: [t, $],
         uuid: uuid,
-        settings: Object.assign({}, $core.hub.getToolDefaults('rectangle') || {}),
+        settings: Object.assign(
+            defaults,
+            $core.hub.getToolDefaults(isVP ? 'volume-profile' : 'rectangle') || {}
+        ),
         isDrawing: true
     }
 
@@ -164,7 +192,7 @@ rectangleselected($uuid, openSettings = false) {
         $events.emit('selection-event', {
             uuid: $uuid,
             overlayUuid: $core.uuid,
-            type: 'rectangle',
+            type: selectedRect.data.type || 'rectangle',
             settings: selectedRect.data.settings || {},
             data: selectedRect.data,
             x: $core.mouse ? $core.mouse.x : 0,
@@ -226,7 +254,7 @@ dblclick(event) {
 
 mousedown(event) {
     if (startDrawTool) {
-        newRectangle(event)
+        newRectangle(startDrawTool === true ? 'segment' : startDrawTool, event)
         if (event) event.__toolCaptured = true
         return
     }
