@@ -99,6 +99,7 @@ class SeClient {
                 pane.overlays.push(...p.overlays)
             }
         }
+        this.dropStaleCopies()
         let range = (this.chart?.range?.length) ? this.chart.range : (this.scan?.defaultRange() || [])
         // En modo index-based los nuevos overlays necesitan su offset recalculado
         this.scan?.calcIndexOffsets?.()
@@ -128,12 +129,27 @@ class SeClient {
                 }
             }
         }
+        this.dropStaleCopies()
         let range = (this.chart?.range?.length) ? this.chart.range : (this.scan?.defaultRange() || [])
         this.scan?.calcIndexOffsets?.()
         this.hub.calcSubset(range)
         this.chart.update('layout', { updateHash: true })
         this.chart.update('grid')
         this.chart.update('legend')
+    }
+
+    // En layouts viejos los overlays producidos se guardaban también como
+    // extraOverlays y se restauraban vacíos (leyenda repetida sin línea).
+    // Al regenerarse el overlay real, se descartan esas copias sin prod.
+    dropStaleCopies() {
+        for (var pane of this.hub.panes()) {
+            let prods = (pane.overlays || []).filter(o => o.prod)
+            if (!prods.length) continue
+            let keys = new Set(prods.map(o => `${o.type}|${o.name}`))
+            pane.overlays = (pane.overlays || []).filter(o =>
+                o.prod || !keys.has(`${o.type}|${o.name}`)
+            )
+        }
     }
 
     // Event handlers

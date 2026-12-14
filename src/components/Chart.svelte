@@ -238,6 +238,13 @@
         if (typeof meta.restore === "function") meta.restore();
         scan.updatePanesHash();
         update();
+        // El cursor guarda los valores del símbolo anterior: recalcularlos
+        // para que la leyenda no muestre precios viejos hasta mover el mouse
+        if (layout && cursor.values) {
+            cursor.xValues(hub, layout, chartProps);
+            cursor.yValues(layout);
+            cursor = cursor;
+        }
         events.emit("remake-grid");
         // Let range listeners (e.g. history pagination) react after a
         // full rebuild, including pane reordering.
@@ -384,6 +391,8 @@
         // Let Svelte propagate the new props (CSS colors), then redraw
         await tick();
         update();
+        // Avisar para que el layout/config se persista
+        events.emit("chart:layout-changed");
     }
 
     // Zoom tool (area selection)

@@ -382,8 +382,23 @@ class NightVision {
                 }))
 
                 // 3. Extra overlays (non-main, non-tools)
+                // Los overlays producidos por el Script Engine (ov.prod) se
+                // regeneran solos al restaurar: no se guardan como extra.
+                // Tampoco se guardan copias viejas (sin prod) que dupliquen
+                // un overlay producido (layouts guardados con el bug anterior).
+                const producedKeys = new Set(
+                    (pane.overlays || [])
+                        .filter(ov => ov.prod)
+                        .map(ov => `${ov.type}|${ov.name}`)
+                )
                 const extraOverlays = (pane.overlays || [])
-                    .filter(ov => !ov.main && !this.hub.isToolType(ov.type) && !(ov.dataExt && Object.keys(ov.dataExt).length > 0))
+                    .filter(ov =>
+                        !ov.main &&
+                        !ov.prod &&
+                        !producedKeys.has(`${ov.type}|${ov.name}`) &&
+                        !this.hub.isToolType(ov.type) &&
+                        !(ov.dataExt && Object.keys(ov.dataExt).length > 0)
+                    )
                     .map(ov => ({
                         name: ov.name || ov.type,
                         type: ov.type,
