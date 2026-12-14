@@ -29,6 +29,18 @@ class ScriptEngine {
         // Wait for the data
         if (!this.data.ohlcv) return
 
+        // Si ya hay una ejecución en curso, no descartar este pedido:
+        // abortar la actual y re-ejecutar al terminar con los datos y
+        // scripts más recientes (antes quedaban overlays viejos al cambiar
+        // de símbolo).
+        if (this.running) {
+            this._pending_exec = true
+            this._restart = true
+            return
+        }
+
+        this._pending_exec = false
+        this._restart = false
         this.map = this.struct_to_map(self.paneStruct)
 
         if (!this.init_state()) return
@@ -36,6 +48,14 @@ class ScriptEngine {
 
         if (Object.keys(this.map).length) {
             await this.run()
+            while (this._pending_exec) {
+                this._pending_exec = false
+                this._restart = false
+                this.map = this.struct_to_map(self.paneStruct)
+                if (!this.init_state()) break
+                this.init_map()
+                await this.run()
+            }
             this.drain_queues()
         } else {
             this.send('overlay-data', this.format_data())

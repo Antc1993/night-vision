@@ -21,11 +21,23 @@ draw(ctx) {
     const data = $core.data // Full dataset
     const view = $core.view // Visible view
     const idx = $props.dataIndex
+    let connected = false
     for (var i = view.i1, n = view.i2; i <= n; i++) {
         let p = data[i]
-        let x = layout.ti2x(p[0], i)
-        let y = layout.value2y(p[idx])
-        ctx.lineTo(x, y)
+        let v = p[idx]
+        if (v == null || !isFinite(v)) {
+            // Hueco / warmup: cortar el trazo en vez de dibujar a 0
+            connected = false
+        } else {
+            let x = layout.ti2x(p[0], i)
+            let y = layout.value2y(v)
+            if (connected) {
+                ctx.lineTo(x, y)
+            } else {
+                ctx.moveTo(x, y)
+                connected = true
+            }
+        }
     }
     ctx.stroke()
 }
@@ -48,13 +60,16 @@ ohlc(x) => Array(4).fill(x[$props.dataIndex])
 yRange(data) {
     let di = $props.dataIndex
     let len = data.length
-    var h, l, high = -Infinity, low = Infinity
+    var h, l, high = -Infinity, low = Infinity, found = false
     for(var i = 0; i < len; i++) {
         let point = data[i][di]
-        if (point > high) high = point
-        if (point < low) low = point
+        if (point != null && isFinite(point)) {
+            found = true
+            if (point > high) high = point
+            if (point < low) low = point
+        }
     }
-    return [high, low]
+    return found ? [high, low] : null
 }
 
 // Legend, defined as pairs [value, color]
