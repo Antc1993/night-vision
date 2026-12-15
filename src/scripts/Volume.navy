@@ -41,75 +41,79 @@ draw(ctx) {
     if (maxV === 0) maxV = 1
 
     const scaleH = isMainPane ? (baseY * ($props.barsHeight || 0.12)) : (baseY * 0.85)
+    const k = scaleH / maxV
 
-    let upBars = []
-    let dwBars = []
-    let smaPoints = []
-    const smaPeriod = $props.avgVolumeSMA || 20
-
-    // Draw bars
+    // 1. Barras bajistas (una pasada, sin arrays intermedios)
+    ctx.fillStyle = $props.colorVolDw
+    ctx.beginPath()
     for (let i = view.i1, n = view.i2; i <= n; i++) {
         let p = data[i]
         if (!p) continue
-        let vol = p[1] || 0
         let dir = p[2] !== undefined ? p[2] : 1
-        let x = layout.ti2x(p[0], i)
-        
-        let barH = Math.max((vol / maxV) * scaleH, 1)
-        let y = baseY - barH
+        if (dir > 0) continue
+        let barH = Math.max((p[1] || 0) * k, 1)
+        ctx.rect(layout.ti2x(p[0], i) - halfW, baseY - barH, w, barH)
+    }
+    ctx.fill()
 
-        let bar = { x: x - halfW, y: y, w: w, h: barH }
-        if (dir > 0) upBars.push(bar)
-        else dwBars.push(bar)
+    // 2. Barras alcistas
+    ctx.fillStyle = $props.colorVolUp
+    ctx.beginPath()
+    for (let i = view.i1, n = view.i2; i <= n; i++) {
+        let p = data[i]
+        if (!p) continue
+        let dir = p[2] !== undefined ? p[2] : 1
+        if (dir <= 0) continue
+        let barH = Math.max((p[1] || 0) * k, 1)
+        ctx.rect(layout.ti2x(p[0], i) - halfW, baseY - barH, w, barH)
+    }
+    ctx.fill()
 
-        // Compute SMA
-        if ($props.showAvgVolume && i >= 0) {
-            let sum = 0, count = 0
-            for (let j = Math.max(0, i - smaPeriod + 1); j <= i; j++) {
-                if (data[j]) {
-                    sum += data[j][1] || 0
-                    count++
-                }
+    // 3. SMA de volumen con ventana deslizante O(n) (antes O(visibles * periodo))
+    if ($props.showAvgVolume) {
+        const smaPeriod = Math.max(1, Math.floor($props.avgVolumeSMA || 20))
+        let sum = 0
+        let count = 0
+        const first = Math.max(0, view.i1 - smaPeriod + 1)
+        for (let j = first; j < view.i1; j++) {
+            let pj = data[j]
+            if (pj) {
+                sum += pj[1] || 0
+                count++
             }
-            if (count > 0) {
-                let avg = sum / count
-                let smaH = (avg / maxV) * scaleH
-                smaPoints.push({ x: x, y: baseY - smaH })
-            }
         }
-    }
-
-    // 1. Draw down bars
-    if (dwBars.length > 0) {
-        ctx.fillStyle = $props.colorVolDw
-        ctx.beginPath()
-        for (let i = 0; i < dwBars.length; i++) {
-            let b = dwBars[i]
-            ctx.rect(b.x, b.y, b.w, b.h)
-        }
-        ctx.fill()
-    }
-
-    // 2. Draw up bars
-    if (upBars.length > 0) {
-        ctx.fillStyle = $props.colorVolUp
-        ctx.beginPath()
-        for (let i = 0; i < upBars.length; i++) {
-            let b = upBars[i]
-            ctx.rect(b.x, b.y, b.w, b.h)
-        }
-        ctx.fill()
-    }
-
-    // 3. Draw SMA line
-    if ($props.showAvgVolume && smaPoints.length > 1) {
         ctx.strokeStyle = $props.colorAvgVol
         ctx.lineWidth = 1.5
         ctx.lineJoin = 'round'
         ctx.beginPath()
-        ctx.moveTo(smaPoints[0].x, smaPoints[0].y)
-        for (let i = 1; i < smaPoints.length; i++) {
-            ctx.lineTo(smaPoints[i].x, smaPoints[i].y)
+        let started = false
+        for (let i = view.i1, n = view.i2; i <= n; i++) {
+            let p = data[i]
+            if (p) {
+                sum += p[1] || 0
+                count++
+            }
+            let out = i - smaPeriod
+            if (out >= first) {
+                let po = data[out]
+                if (po) {
+                    sum -= po[1] || 0
+                    count--
+                }
+            }
+            if (!p) {
+                started = false
+                continue
+            }
+            if (count > 0) {
+                let x = layout.ti2x(p[0], i)
+                let y = baseY - (sum / count) * k
+                if (started) ctx.lineTo(x, y)
+                else {
+                    ctx.moveTo(x, y)
+                    started = true
+                }
+            }
         }
         ctx.stroke()
     }
@@ -144,7 +148,22 @@ legendHtml(x, prec, f) {
     let smaStr = ''
     if ($props.showAvgVolume && data && data.length) {
         let ti = (x && x[0]) || (v && v[0])
-        let idx = data.findIndex(p => p[0] === ti)
+        // Búsqueda binaria por timestamp (datos ordenados) en vez de findIndex O(n)
+        let idx = -1
+        if (ti !== undefined && ti !== null) {
+            let lo = 0
+            let hi = data.length - 1
+            while (lo <= hi) {
+                let mid = Math.floor((lo + hi) / 2)
+                let tm = data[mid] ? data[mid][0] : undefined
+                if (tm === ti) {
+                    idx = mid
+                    break
+                }
+                if (tm < ti) lo = mid + 1
+                else hi = mid - 1
+            }
+        }
         if (idx === -1) idx = data.length - 1
         let smaPeriod = $props.avgVolumeSMA || 20
         let sum = 0, count = 0

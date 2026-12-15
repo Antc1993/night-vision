@@ -172,6 +172,12 @@ legend(x) => [[x[1], $props.lineColor]]
 - Overlays ya tolerantes a `NaN`: `Spline`, `Splines` (con `skipNan`), `Band`, `Range`, `Histogram`, `Cloud`, `Sparse`, `SuperBands`, `Volume`, `VolumeMain`, `VolumeDelta`.
 - Si tu indicador tiene warmup grande, recordá que el scroll infinito precarga ~150 velas antes del borde y re-ejecuta los scripts al paginar (`DatafeedManager.refreshIndicators`).
 
+### 4.3 Rendimiento de overlays con muchos datos
+- En `draw()` evitá crear objetos/arrays por vela (p. ej. `upBars.push({x,y,w,h})`): con miles de velas visibles y 60 fps generás cientos de miles de objetos por segundo y pausas de GC. Dibujá en pasadas (una por color) llamando `ctx.rect`/`ctx.lineTo` directamente.
+- Nada de O(visibles × periodo) dentro del loop de dibujo (típico: recalcular una SMA por vela). Usá ventana deslizante O(n): inicializá la suma para las `period-1` velas previas a `view.i1` y sumá/restá una por iteración (ver `src/scripts/Volume.navy`).
+- En `legendHtml`/`legend` no hagas `data.findIndex(...)` O(n) en cada actualización (la leyenda se recalcula al mover el cursor): búsqueda binaria por timestamp o índice directo.
+- `yRange(data)` recibe el subset visible: mantenelo O(n) y sin alocaciones.
+
 ### Essential `$core` APIs inside `draw(ctx)`:
 - `layout.ti2x(timestamp, index)`: Converts timestamp + bar index to pixel X coordinate.
 - `layout.value2y(price)`: Converts price value to pixel Y coordinate.

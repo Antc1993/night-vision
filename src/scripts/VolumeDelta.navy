@@ -43,56 +43,32 @@ draw(ctx) {
 
     const scaleH = isMainPane ? (baseY * ($props.barsHeight || 0.15)) : (baseY * ($props.barsHeight || 0.85))
 
-    let upVolBars = []
-    let dwVolBars = []
-    let upDeltaBars = []
-    let dwDeltaBars = []
+    // Dibujar por pasadas, sin arrays de objetos por vela (menos GC por frame)
+    drawVolPass(ctx, layout, data, view, maxV, scaleH, w, halfW, baseY, $props.colorVolDw || '#ef535066', false, false)
+    drawVolPass(ctx, layout, data, view, maxV, scaleH, w, halfW, baseY, $props.colorVolUp || '#26a69a66', true, false)
+    drawVolPass(ctx, layout, data, view, maxV, scaleH, w, halfW, baseY, $props.colorVolDeltaDw || '#ef5350', false, true)
+    drawVolPass(ctx, layout, data, view, maxV, scaleH, w, halfW, baseY, $props.colorVolDeltaUp || '#26a69a', true, true)
+}
 
+drawVolPass(ctx, layout, data, view, maxV, scaleH, w, halfW, baseY, color, wantUp, useDelta) {
+    ctx.fillStyle = color
+    ctx.beginPath()
     for (let i = view.i1, n = view.i2; i <= n; i++) {
         let p = data[i]
         if (!p) continue
-
         let buyVol = p[1] || 0
         let sellVol = p[2] || 0
         let total = (p[3] !== undefined && !isNaN(p[3])) ? p[3] : (buyVol + sellVol)
-        let delta = (p[4] !== undefined && !isNaN(p[4])) ? p[4] : (buyVol - sellVol)
+        let dv = (p[4] !== undefined && !isNaN(p[4])) ? p[4] : (buyVol - sellVol)
+        if ((dv >= 0) !== wantUp) continue
 
         let x = layout.ti2x ? layout.ti2x(p[0], i) : layout.time2x(p[0])
-        let totalH = Math.max(Math.round((total / maxV) * scaleH), 1)
-        let deltaRatio = total > 0 ? (Math.min(Math.abs(delta), total) / total) : 0
-        let deltaH = Math.max(Math.round(totalH * deltaRatio), 1)
-
-        let isUp = delta >= 0
-        let barX = x - halfW
-
-        let totalBar = { x: barX, y: baseY - totalH, w: w, h: totalH }
-        let deltaBar = { x: barX, y: baseY - deltaH, w: w, h: deltaH }
-
-        if (isUp) {
-            upVolBars.push(totalBar)
-            upDeltaBars.push(deltaBar)
-        } else {
-            dwVolBars.push(totalBar)
-            dwDeltaBars.push(deltaBar)
+        let h = Math.max(Math.round((total / maxV) * scaleH), 1)
+        if (useDelta) {
+            let deltaRatio = total > 0 ? (Math.min(Math.abs(dv), total) / total) : 0
+            h = Math.max(Math.round(h * deltaRatio), 1)
         }
-    }
-
-    // Draw total volume background bars
-    drawBars(ctx, dwVolBars, $props.colorVolDw || '#ef535066')
-    drawBars(ctx, upVolBars, $props.colorVolUp || '#26a69a66')
-
-    // Draw solid delta overlay bars
-    drawBars(ctx, dwDeltaBars, $props.colorVolDeltaDw || '#ef5350')
-    drawBars(ctx, upDeltaBars, $props.colorVolDeltaUp || '#26a69a')
-}
-
-drawBars(ctx, bars, color) {
-    if (!bars || !bars.length) return
-    ctx.fillStyle = color
-    ctx.beginPath()
-    for (let i = 0, n = bars.length; i < n; i++) {
-        let b = bars[i]
-        ctx.rect(b.x, b.y, b.w, b.h)
+        ctx.rect(x - halfW, baseY - h, w, h)
     }
     ctx.fill()
 }
