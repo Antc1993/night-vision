@@ -29,6 +29,11 @@ draw(ctx) {
     const w = Math.max(Math.floor(pxStep * (config.CANDLEW || 0.75)), 1)
     const halfW = Math.floor(w / 2)
     const baseY = layout.height
+    // Con miles de velas visibles (pxStep < 1.5px) las barras se pisan:
+    // se agrega por columna de pixel (max volumen) para dibujar ~ancho px
+    // rects en vez de miles.
+    const dense = pxStep < 1.5
+    const W = Math.ceil(layout.width || 0)
 
     const paneOverlays = $core.hub?.panes()?.[$core.paneId]?.overlays || []
     const hasMainCandles = paneOverlays.some(o => o.main && o.type !== 'Volume' && o.type !== 'VolumeMain')
@@ -43,31 +48,68 @@ draw(ctx) {
     const scaleH = isMainPane ? (baseY * ($props.barsHeight || 0.12)) : (baseY * 0.85)
     const k = scaleH / maxV
 
-    // 1. Barras bajistas (una pasada, sin arrays intermedios)
-    ctx.fillStyle = $props.colorVolDw
-    ctx.beginPath()
-    for (let i = view.i1, n = view.i2; i <= n; i++) {
-        let p = data[i]
-        if (!p) continue
-        let dir = p[2] !== undefined ? p[2] : 1
-        if (dir > 0) continue
-        let barH = Math.max((p[1] || 0) * k, 1)
-        ctx.rect(layout.ti2x(p[0], i) - halfW, baseY - barH, w, barH)
-    }
-    ctx.fill()
+    if (dense && W > 0) {
+        // Barras por columna de pixel (max volumen y su direccion)
+        const volUp = new Float64Array(W + 1)
+        const volDw = new Float64Array(W + 1)
+        for (let i = view.i1, n = view.i2; i <= n; i++) {
+            let p = data[i]
+            if (!p) continue
+            let x = layout.ti2x(p[0], i)
+            if (x < 0 || x > W) continue
+            let vol = p[1] || 0
+            let dir = p[2] !== undefined ? p[2] : 1
+            if (dir > 0) {
+                if (vol > volUp[x]) volUp[x] = vol
+            } else {
+                if (vol > volDw[x]) volDw[x] = vol
+            }
+        }
+        ctx.fillStyle = $props.colorVolDw
+        ctx.beginPath()
+        for (let x = 0; x <= W; x++) {
+            if (volDw[x] > 0) {
+                let h = Math.max(volDw[x] * k, 1)
+                ctx.rect(x, baseY - h, 1, h)
+            }
+        }
+        ctx.fill()
+        ctx.fillStyle = $props.colorVolUp
+        ctx.beginPath()
+        for (let x = 0; x <= W; x++) {
+            if (volUp[x] > 0) {
+                let h = Math.max(volUp[x] * k, 1)
+                ctx.rect(x, baseY - h, 1, h)
+            }
+        }
+        ctx.fill()
+    } else {
+        // 1. Barras bajistas (una pasada, sin arrays intermedios)
+        ctx.fillStyle = $props.colorVolDw
+        ctx.beginPath()
+        for (let i = view.i1, n = view.i2; i <= n; i++) {
+            let p = data[i]
+            if (!p) continue
+            let dir = p[2] !== undefined ? p[2] : 1
+            if (dir > 0) continue
+            let barH = Math.max((p[1] || 0) * k, 1)
+            ctx.rect(layout.ti2x(p[0], i) - halfW, baseY - barH, w, barH)
+        }
+        ctx.fill()
 
-    // 2. Barras alcistas
-    ctx.fillStyle = $props.colorVolUp
-    ctx.beginPath()
-    for (let i = view.i1, n = view.i2; i <= n; i++) {
-        let p = data[i]
-        if (!p) continue
-        let dir = p[2] !== undefined ? p[2] : 1
-        if (dir <= 0) continue
-        let barH = Math.max((p[1] || 0) * k, 1)
-        ctx.rect(layout.ti2x(p[0], i) - halfW, baseY - barH, w, barH)
+        // 2. Barras alcistas
+        ctx.fillStyle = $props.colorVolUp
+        ctx.beginPath()
+        for (let i = view.i1, n = view.i2; i <= n; i++) {
+            let p = data[i]
+            if (!p) continue
+            let dir = p[2] !== undefined ? p[2] : 1
+            if (dir <= 0) continue
+            let barH = Math.max((p[1] || 0) * k, 1)
+            ctx.rect(layout.ti2x(p[0], i) - halfW, baseY - barH, w, barH)
+        }
+        ctx.fill()
     }
-    ctx.fill()
 
     // 3. SMA de volumen con ventana deslizante O(n) (antes O(visibles * periodo))
     if ($props.showAvgVolume) {
@@ -87,6 +129,7 @@ draw(ctx) {
         ctx.lineJoin = 'round'
         ctx.beginPath()
         let started = false
+        let prevX = null
         for (let i = view.i1, n = view.i2; i <= n; i++) {
             let p = data[i]
             if (p) {
@@ -103,16 +146,19 @@ draw(ctx) {
             }
             if (!p) {
                 started = false
+                prevX = null
                 continue
             }
             if (count > 0) {
                 let x = layout.ti2x(p[0], i)
+                if (dense && x === prevX) continue
                 let y = baseY - (sum / count) * k
                 if (started) ctx.lineTo(x, y)
                 else {
                     ctx.moveTo(x, y)
                     started = true
                 }
+                prevX = x
             }
         }
         ctx.stroke()

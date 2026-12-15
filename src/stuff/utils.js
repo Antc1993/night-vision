@@ -7,6 +7,10 @@ const {
     DAY, WEEK, MONTH, YEAR
 } = Const
 
+// Fecha reutilizable para evitar miles de allocations de Date por frame
+// (gridX consulta año/mes/día por cada vela visible)
+const _tmpDate = new Date()
+
 export default {
 
     clamp(num, min, max) {
@@ -22,8 +26,8 @@ export default {
 
     // Start of the day (zero millisecond)
     dayStart(t) {
-        let start = new Date(t)
-        return start.setUTCHours(0, 0, 0, 0)
+        _tmpDate.setTime(t)
+        return _tmpDate.setUTCHours(0, 0, 0, 0)
     },
 
     // Start of the month
@@ -42,12 +46,14 @@ export default {
 
     getYear(t) {
         if (!t) return undefined
-        return new Date(t).getUTCFullYear()
+        _tmpDate.setTime(t)
+        return _tmpDate.getUTCFullYear()
     },
 
     getMonth(t) {
         if (!t) return undefined
-        return new Date(t).getUTCMonth()
+        _tmpDate.setTime(t)
+        return _tmpDate.getUTCMonth()
     },
 
     // Nearest in array
@@ -101,7 +107,9 @@ export default {
     },
 
     getDay(t) {
-        return t ? new Date(t).getDate() : null
+        if (!t) return null
+        _tmpDate.setTime(t)
+        return _tmpDate.getDate()
     },
 
     // Update array keeping the same reference
