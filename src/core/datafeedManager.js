@@ -20,6 +20,7 @@ export default class DatafeedManager {
         this.isLoadingHistory = false;
         this.noOlderData = false;
         this._indicatorTimer = null;
+        this._lastRange0 = undefined;
 
         // RAF batching flags
         this.animFrameId = null;
@@ -142,6 +143,15 @@ export default class DatafeedManager {
      */
     loadInitialHistory() {
         this.isLoadingHistory = true;
+        const reqSymbol = this.symbol;
+        const reqTimeframe = this.timeframe;
+        const reqSymbolInfo = this.symbolInfo;
+        const reqUid = this.subscriberUID;
+        const isStale = () =>
+            reqSymbol !== this.symbol ||
+            reqTimeframe !== this.timeframe ||
+            reqUid !== this.subscriberUID;
+        this._lastRange0 = undefined;
         const periodParams = {
             from: 0,
             to: Date.now(),
@@ -150,10 +160,12 @@ export default class DatafeedManager {
         };
 
         this.datafeed.getBars(
-            this.symbolInfo,
-            this.timeframe,
+            reqSymbolInfo,
+            reqTimeframe,
             periodParams,
             (bars, meta) => {
+                // Respuesta de un símbolo/timeframe anterior: ignorar
+                if (isStale()) return;
                 this.isLoadingHistory = false;
                 if (!bars || bars.length === 0) return;
 
@@ -168,7 +180,7 @@ export default class DatafeedManager {
                 if (this.chart.hub?.mainOv) {
                     this.chart.hub.mainOv.data = normalized;
                     this.chart.hub.mainOv.settings = this.chart.hub.mainOv.settings || {};
-                    this.chart.hub.mainOv.settings.timeFrame = this.timeframe;
+                    this.chart.hub.mainOv.settings.timeFrame = reqTimeframe;
                 }
 
                 if (this.chart.scan) {
@@ -189,13 +201,14 @@ export default class DatafeedManager {
 
                 // Subscribe to live updates
                 this.datafeed.subscribeBars(
-                    this.symbolInfo,
-                    this.timeframe,
+                    reqSymbolInfo,
+                    reqTimeframe,
                     this.onRealtimeBar.bind(this),
-                    this.subscriberUID
+                    reqUid
                 );
             },
             (err) => {
+                if (isStale()) return;
                 this.isLoadingHistory = false;
                 console.error('[DatafeedManager] Error loading initial history:', err);
             }
@@ -289,7 +302,15 @@ export default class DatafeedManager {
         const data = mainOv.data;
         const firstTime = data[0][0];
         const range = this.chart.range;
+        if (!range) return;
         const isIb = !!(this.chart.hub?.data?.indexBased ?? this.chart.hub?.indexBased);
+
+        // Solo evaluar cuando la vista se mueve/expande hacia la izquierda
+        // (panear al pasado o alejar). Al hacer zoom-in cerca del inicio no
+        // hay que pedir historial ni recalcular indicadores.
+        const prevR0 = this._lastRange0;
+        this._lastRange0 = range[0];
+        if (prevR0 !== undefined && range[0] >= prevR0) return;
 
         // Precargar antes de llegar al borde: los indicadores necesitan velas
         // previas (p.ej. SMA 100) y así no se ve un tramo sin indicador.
@@ -299,12 +320,16 @@ export default class DatafeedManager {
 
         // Modo index-based: el rango son índices (no timestamps)
         const nearStart = isIb
-            ? (range && range[0] <= pageBars)
-            : (range && range[0] <= firstTime + pageBars * tf);
+            ? (range[0] <= pageBars)
+            : (range[0] <= firstTime + pageBars * tf);
 
         // If the viewport has scrolled past or near the earliest available candle
         if (nearStart) {
             this.isLoadingHistory = true;
+            const reqSymbol = this.symbol;
+            const reqTimeframe = this.timeframe;
+            const reqSymbolInfo = this.symbolInfo;
+            const reqData = data;
             const periodParams = {
                 from: 0,
                 to: firstTime - 1,
@@ -313,10 +338,12 @@ export default class DatafeedManager {
             };
 
             this.datafeed.getBars(
-                this.symbolInfo,
-                this.timeframe,
+                reqSymbolInfo,
+                reqTimeframe,
                 periodParams,
                 (olderBars, meta) => {
+                    // Respuesta de un símbolo/timeframe anterior: ignorar
+                    if (reqSymbol !== this.symbol || reqTimeframe !== this.timeframe) return;
                     this.isLoadingHistory = false;
                     if (!olderBars || olderBars.length === 0 || meta?.noData) {
                         this.noOlderData = true;
@@ -333,7 +360,7 @@ export default class DatafeedManager {
                             ? [...this.chart.range]
                             : null;
 
-                        data.unshift(...filtered);
+                        reqData.unshift(...filtered);
 
                         if (prevRange) {
                             // Al prepender barras los índices se corren: movemos el rango
@@ -342,6 +369,7 @@ export default class DatafeedManager {
                                 prevRange[0] + filtered.length,
                                 prevRange[1] + filtered.length
                             ];
+                            this._lastRange0 = this.chart.range[0];
                         } else {
                             this.chart.update('data');
                         }
@@ -353,6 +381,7 @@ export default class DatafeedManager {
                     }
                 },
                 (err) => {
+                    if (reqSymbol !== this.symbol || reqTimeframe !== this.timeframe) return;
                     this.isLoadingHistory = false;
                     console.error('[DatafeedManager] Error loading older history:', err);
                 }
